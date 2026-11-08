@@ -30,7 +30,5 @@
       "flags": "<optional: m for multiline, i for case-insensitive>",
       "message": "<what to do instead, one line>"
     }
-  ],
-  "mainBranch": "<the branch /sync-docs diffs against, e.g. origin/main>",
-  "docsDir": "<the docs folder /sync-docs maintains, e.g. docs>"
+  ]
 }

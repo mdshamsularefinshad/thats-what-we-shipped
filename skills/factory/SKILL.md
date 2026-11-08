@@ -71,6 +71,7 @@ Templates live in `${CLAUDE_SKILL_DIR}/templates/`. Planning files live in the p
 Write the completion report from `templates/completion-report.md` into the plan file and show it to the user. Status rules:
 - `done` only when every acceptance criterion has a verification result attached and no critical or major finding is open.
 - otherwise `incomplete` (work remains) or `blocked` (needs the user), with the unmet criteria listed.
+Fill the report's "Docs to update" item from the project's Documentation line in CLAUDE.md: list the docs that describe the changed code, and either propose the edits as a diff for approval or name the repo's own sync command or skill for the user to run. Never edit docs unasked; "none affected" is a valid answer when it is true.
 Then stop. Commit, push and PR are separate requests; when the user makes one, log it before running it.
 
 ## Resume (a later session says "continue docs/planning/plans/<name>")

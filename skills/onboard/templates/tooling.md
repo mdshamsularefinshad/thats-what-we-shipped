@@ -46,9 +46,7 @@ One real filling of `factory.json`. Every path below came from that repo's layou
   "forbiddenPatterns": [
     {"glob": "backend/app/**/*.py", "pattern": "^\\s*print\\(", "flags": "m", "message": "no print(); use logging"},
     {"glob": "backend/app/**/*.py", "pattern": "SELECT\\s+\\*", "flags": "i", "message": "no SELECT *; name the columns"}
-  ],
-  "mainBranch": "origin/develop",
-  "docsDir": "docs/wiki"
+  ]
 }
 ```
 

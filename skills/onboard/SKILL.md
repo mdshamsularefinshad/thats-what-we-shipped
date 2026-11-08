@@ -29,6 +29,7 @@ Use **Erin** (`erin-explorer`) for a broad sweep when the repo is large; read yo
 - tests: runner, layout, how fixtures work, coverage of risky areas; what is missing
 - secrets and config: `.env*`, key files, credentials, their templates; anything committed that should not be
 - existing agent setup: CLAUDE.md, AGENTS.md, `.claude/` (settings, hooks, rules, skills), docs
+- documentation: where the docs live (README, `docs/`, a wiki folder, docstrings, OpenAPI, Storybook), which docs describe which code, and how they are kept current: a `sync-docs` skill, a docs script, a CI job, a CONTRIBUTING rule, or nothing. An existing sync mechanism is the repo's own and is kept as it is; the factory uses it rather than replacing it.
 - deployment: Dockerfiles, compose, CI, deploy scripts, infra
 
 Report findings in plain language with paths. Flag risks (no tests, secrets in repo, no lint) without fixing anything.
@@ -60,7 +61,7 @@ Rules: never run the install yourself; never add a hook for a tool that is not i
 ## 6. Propose the files, show, wait
 
 Prepare from `${CLAUDE_SKILL_DIR}/templates/`. The templates are placeholders, not defaults: every `<placeholder>` is replaced with a value taken from this repo's files in step 2, keys this repo does not need are removed, and no placeholder may survive into a written file. The folder names, commands and patterns of another project are never a starting point; the worked example in `templates/tooling.md` shows what a finished file looks like for one particular layout.
-- `CLAUDE.md` (or a diff to the existing one): what the project is, commands, architecture map, non-negotiable rules, where detail lives. Short; link to docs rather than repeat them.
+- `CLAUDE.md` (or a diff to the existing one): what the project is, commands, architecture map, non-negotiable rules, where detail lives, and a Documentation line: where the docs are and how they are kept current (the repo's own sync command or skill if it has one, otherwise "edit by hand, proposed at the end of each /factory run"). Short; link to docs rather than repeat them.
 - `.claude/settings.json`: allow rules for the exact test/lint/type-check commands, deny rules for this project's secret files beyond the global ones, the hook wiring agreed in step 3.
 - `.claude/factory.json`: `testPaths` matching this repo's layout, `approvedChecks` for check commands the guards do not know (for example `npm run build`, `php artisan test`, `bundle exec rspec`), `askCommands` for this repo's consequential commands the global policy does not know (its own deploy script, a custom migration runner, anything that touches a live system), and the `lintOnEdit` / `forbiddenPatterns` entries agreed in step 3. The built-in ask list already covers git, the common migration tools and the common deploy tools; list only what is missing.
 - `docs/planning/specs/` and `docs/planning/plans/` folders (empty, with a one-line README); `docs/planning/design/` and `docs/planning/research/` are created on first use.

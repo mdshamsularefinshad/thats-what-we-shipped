@@ -1,7 +1,7 @@
 """Skill header commands (!`...`) must not use command substitution.
 
 Hooks that rewrite commands (rtk turns `ls` into `rtk ls`) reformat output,
-so a path built from $(...) breaks: the sync-docs header printed "none".
+so a path built from $(...) breaks: a skill header once printed "none" instead of the branch.
 
     python3 -m unittest -v tests/test_skill_headers.py
 """
@@ -25,13 +25,12 @@ class SkillHeaders(unittest.TestCase):
         self.assertIn("$(", header_commands(OLD_SYNC_DOCS)[0])
 
     def test_no_command_substitution_in_headers(self):
-        found = []
-        for path in glob.glob(os.path.join(REPO, "**", "SKILL.md"), recursive=True):
+        paths = glob.glob(os.path.join(REPO, "**", "SKILL.md"), recursive=True)
+        self.assertTrue(paths, "no SKILL.md found; the scan is looking in the wrong place")
+        for path in paths:
             with open(path, encoding="utf-8") as fh:
                 for command in header_commands(fh.read()):
-                    found.append(command)
                     self.assertNotIn("$(", command, os.path.relpath(path, REPO))
-        self.assertTrue(found, "no skill header commands found; the scan is looking in the wrong place")
 
 
 if __name__ == "__main__":

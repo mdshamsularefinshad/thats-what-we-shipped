@@ -21,6 +21,10 @@
 - `docs/…` — …
 - `.claude/rules/` — topic rules, loaded by path
 
+## Documentation
+<where the docs live and which code each describes; how they are kept current: the repo's own sync command or skill, or "edited by hand, proposed at the end of each /factory run">
+
 ## Factory
-This repo uses the "That's What We Shipped" workflow: `/factory` for features, `/quickfix` for small fixes.
+
+This repo uses the "That's What We Shipped" workflow: `/factory` for features, `/quickfix` for small fixes, `/research` for a sourced brief.
 Planning files: `docs/planning/specs/`, `docs/planning/plans/`. Guards read `docs/planning/active-scope.json` and `.claude/factory.json`.

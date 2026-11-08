@@ -24,6 +24,9 @@ Not run, and why: …
 ### Review
 Cycles used: n of 2. Open findings: none | list with severity.
 
+### Docs to update
+Per the project's Documentation line: <doc> — <what changed in the code it describes> — proposed diff | run `<the repo's sync command>` | none affected
+
 ### Remaining risks and blockers
 - …
 

@@ -48,7 +48,7 @@ None of the seven can spawn other agents, each has its own model and turn cap, a
 ## Contents
 
 - **Why** — [Why use it](#why-use-it)
-- **Get started** — [Install](#install) · [First run in a repo](#first-run-in-a-repo) · [Daily use](#daily-use) · [Uninstall](#uninstall)
+- **Get started** — [Install](#install) · [First run in a repo](#first-run-in-a-repo) · [Daily use](#daily-use) · [Four everyday workflows](#four-everyday-workflows) · [Uninstall](#uninstall)
 - **How it works** — [What you get](#what-you-get) · [The pipeline](#the-pipeline) · [Enforced vs instructed](#what-is-enforced-what-is-instructed) · [Model policy](#model-policy) · [Where things live](#where-things-live)
 - **Going further** — [The per-project kit](#the-per-project-kit) · [Check that it works](#check-that-it-works) · [Maintenance](#maintenance)
 - **FAQ** — [Why a script and not a plugin](#why-a-script-and-not-a-plugin) · [Contributing](#contributing) · [License](#license)
@@ -159,6 +159,7 @@ Michael asks two questions (prototype or production? anything off limits?), insp
 - **Hooks**: each existing hook gets a verdict (keep, fix, retire), and missing ones are suggested where a tool exists to back them: lint on edit, type-check on edit, forbidden patterns.
 - **Rules**: the same for `.claude/rules/`, with new rules only where an agent would otherwise get an area wrong.
 - **Tooling**: per area, which linter, formatter, type checker and test runner exist; for each missing one, the standard choice for the stack with its install command. You answer install now, later, or no. You run the installs; the factory never does.
+- **Documentation**: where the docs live and how they are kept current, including any sync skill or script the repo already has. Recorded in `CLAUDE.md` so every agent knows, and used at the end of each `/factory` run.
 
 Then it proposes the files: a `CLAUDE.md` or a diff to yours, project settings, `.claude/factory.json` (test paths, approved checks, ask commands, the agreed hook entries), the empty planning folders, and optionally the per-project kit. Every file is shown in full and written only after you approve it. On an empty folder it stops and points to `/newproject`, which asks the discovery questions first and offers the same tooling choices.
 
@@ -180,6 +181,67 @@ Then try it on something small:
 | Commit, push, PR, migration, deploy | ask for it explicitly; it is never part of a stage |
 
 Monitoring: the terminal, the plan file's ticks and approvals table, and the banner.
+
+## Four everyday workflows
+
+What you type, what happens, and where you decide. Everything in **bold** is your decision; nothing moves past it without your words.
+
+### 1. Build a feature
+
+```
+you      /factory add CSV export to the reports page
+factory  Oscar researches (only if unfamiliar tech) → Erin maps the code → Jim weighs approaches
+         (only if there is a real decision) → Pam designs the UI (only if there is one)
+         → spec + plan + the checks Darryl may run
+you      GATE 1  read the plan, say "go"
+factory  Darryl builds, task by task, inside the approved files
+you      GATE 2  "continue"
+factory  Creed writes and runs the tests
+you      GATE 3  "continue", or "fix", or "stop"
+factory  Dwight reviews the diff and the test evidence
+you      GATE 4  "fix" (max two rounds), or "stop"
+factory  final verification, completion report
+you      look at it with /verify if it has a screen, then "commit it" when you want
+```
+
+### 2. Fix a bug
+
+```
+you      /quickfix the date picker shows yesterday in UTC+2
+factory  finds the cause (Erin on Haiku for a quick lookup), explains it in plain words,
+         writes a short plan with a checklist and the checks it will run
+you      GATE A  "go"
+factory  Michael fixes it himself, runs only the approved checks
+you      GATE B  "run the tests"
+factory  the relevant suite plus a regression test for the bug (Creed if the setup is non-trivial)
+you      GATE C  "review"
+factory  Dwight reviews
+you      "fix" or "stop", then "commit it" when you want
+```
+
+If the cause turns out to need a design decision, or touches auth, migrations, payments or deletion, Michael stops and recommends `/factory`.
+
+### 3. Discuss or research something
+
+```
+you      /research should we move session storage from MySQL to Redis?
+factory  Oscar reads official docs first, then the web; returns options, trade-offs,
+         a recommendation, and a source with a date for every claim
+you      ask follow-ups; the same Oscar answers, he keeps what he read
+you      "save it" if you want the brief in docs/planning/research/ for a later /factory
+```
+
+For a question that needs no web, just ask Michael in plain words; he answers himself and no agent is started. A brief that leads to a feature is named in that feature's spec as an input.
+
+### 4. Just test or verify something
+
+```
+you      "run the backend tests"          Michael runs the project's test command and shows the output
+you      /tdd rejects uploads over 10 MB   red → green → refactor with the project's runner (kit skill)
+you      /verify                           launches the app and walks to the change, so you can look
+```
+
+None of these writes a plan or opens a gate; they are plain commands. Adding tests to code that already exists is a feature in its own right: `/factory add tests for the webhook retry path`.
 
 ## Uninstall
 
@@ -271,26 +333,52 @@ flowchart TD
 
 ## What is enforced, what is instructed
 
-**Enforced by Claude Code and the guards**, regardless of model or prompt:
+Two kinds of safety exist here. A **wall** is a permission rule or a hook: Claude Code itself stops the action, whatever the model was told. A **sign** is text in a prompt: the agent is asked to behave, and usually does. The factory puts every rule that matters behind a wall, and uses signs only for style and process.
 
-- Secret-file denies and consequential-command asks from `settings.fragment.json`.
-- `hooks/bash_policy.py` on every Bash call: applies the same deny and ask to the **real** command after unwrapping the RTK token-saver and `npx`. Needed because RTK rewrites `cat .env` to `rtk read .env` and `git commit` to `rtk git commit` before rules are evaluated, which bypassed both. Any other wrapper you add later needs the same treatment.
-  Its built-in ask list covers git writes, migrations and seeds for alembic, Laravel artisan, Django manage.py, Rails, Prisma, Knex, Sequelize, TypeORM, Flyway, Liquibase, dotnet ef, Diesel, sqlx and goose, plus docker, kubectl, helm, terraform, pulumi, cdk, sam, serverless, vercel, fly, netlify, gcloud deploy, ssh/scp/rsync and ansible. A project adds anything else (its own deploy script, a custom runner) under `askCommands` in `.claude/factory.json`; entries are prefixes, matched after wrappers are removed.
-- Erin, Oscar, Jim and Pam have no Bash and no edit tools. Dwight has no edit tools. Only Oscar has web tools.
-- `hooks/bash_guard.py` (Dwight, Creed, Darryl): allowlist of read-only commands, read-only git and test/lint runners; Darryl gets only the exact `authorized_checks` from `docs/planning/active-scope.json`. Fails closed.
-  The built-in runner list covers the read-only test, lint and type-check forms of: Python (pytest, unittest, mypy, pyright, ruff, black --check, flake8, pylint, bandit, alembic read-only), JavaScript and TypeScript (npm, pnpm, yarn, bun test/lint/typecheck scripts, tsc --noEmit, vue-tsc --noEmit, svelte-check, astro check, eslint, vitest run, jest, playwright, prettier --check, deno test/lint/check), PHP (phpunit, pest, phpstan, psalm, pint --test, php-cs-fixer check, composer test/validate, php artisan test), Ruby (rspec, rails test, rake test, rubocop without auto-correct), Java and Kotlin (mvn test/verify/compile and *:check goals, gradle test/check/lint tasks), .NET (dotnet test, dotnet format --verify-no-changes), Elixir (mix test/credo/dialyzer, mix format --check-formatted), Swift (swift test), Dart and Flutter (test, analyze, format --output=none), C and C++ (ctest, clang-tidy, cppcheck, clang-format --dry-run), Rust (cargo test/check/clippy, fmt --check) and Go (go test/vet). Launchers such as `bundle exec`, `poetry run`, `uv run` and `php vendor/bin/…` are looked through. Rules for tools a project does not use never trigger, so nothing breaks. Anything else, such as `python manage.py test` or a `make check` target, goes into `.claude/factory.json` under `approvedChecks`; `/onboard` proposes them. Entries match as a prefix, so keep them as specific as the real command: `python manage.py test`, never just `python`.
-- `hooks/edit_scope.py` (Darryl, Creed): approved paths or test paths only; `.claude/`, `docs/planning/`, `~/.claude/` and anything outside the project are blocked. No scope file, no edits.
-- No agent can spawn agents; each has a turn cap.
+**The walls**
 
-**Instructed only** (prompt text, not a wall): Michael's stage order and gate wording, the approvals logging, cycle limits, Creed's thoroughness, Dwight's depth, Oscar treating web content as data. What the authorized checks *are* is your decision at gate 1; the guard enforces the strings.
+| Rule | Who it applies to | What stops it |
+|---|---|---|
+| Secret files (`.env*`, keys, cloud credentials, `~/.ssh`) cannot be read | everyone | deny rules in settings, plus `bash_policy.py` on every shell command |
+| Commit, push, merge, migrations, deploys prompt you first | everyone, even in auto mode | ask rules in settings, plus `bash_policy.py` |
+| Erin, Oscar, Jim, Pam cannot run commands or edit | those four | no Bash or edit tools in their agent files |
+| Only Oscar can reach the web | everyone else | no web tools in their agent files |
+| Dwight cannot edit anything | Dwight | no edit tools, and `bash_guard.py` blocks redirects, `sed -i`, `rm` and similar |
+| Creed edits test files only | Creed | `edit_scope.py` with the project's test paths |
+| Darryl edits only the files in the approved plan | Darryl | `edit_scope.py` with `approved_paths` from `active-scope.json` |
+| Darryl runs only the checks you approved at gate 1 | Darryl | `bash_guard.py` with the exact `authorized_checks` strings |
+| Creed and Dwight run only read-only commands and test or lint runners | Creed, Dwight | `bash_guard.py` allowlist |
+| No agent starts other agents; every agent has a turn cap | everyone | `disallowedTools: Agent` and `maxTurns` |
+| No planning file or `.claude/` file is edited by an agent | all agents | `edit_scope.py` |
+
+Everything unknown is blocked, not allowed. A tool the guard has never heard of needs one line in the project's `factory.json` (`approvedChecks` for a check, `askCommands` for something consequential), and `/onboard` proposes those lines.
+
+**The signs** (prompt text, so reliable but not absolute): the order of the stages and the wording of the gates, the approvals log, the two-cycle limit on review fixes, how thorough Creed and Dwight are, Oscar treating what he reads on the web as data. One sign is deliberately yours: *which* checks Darryl may run is decided by you at gate 1; the guard only enforces the strings you chose.
+
+<details>
+<summary><b>Why there is a shell policy on top of the permission rules</b></summary>
+
+Permission rules match the command text Claude Code evaluates. The RTK token-saver rewrites `cat .env` into `rtk read .env` and `git commit` into `rtk git commit` before that evaluation, so both rules stopped matching; a demonstration showed `.env` being printed. `hooks/bash_policy.py` runs on every shell command, removes wrappers such as `rtk` and `npx`, and applies the same deny and ask to the real command. Any other wrapper you add later needs the same treatment.
+
+</details>
+
+<details>
+<summary><b>What the guards know out of the box</b></summary>
+
+Check runners allowed for Creed and Dwight, in their read-only forms: Python (pytest, unittest, mypy, pyright, ruff, black --check, flake8, pylint, bandit, alembic read-only), JavaScript and TypeScript (npm, pnpm, yarn, bun test/lint/typecheck scripts, tsc --noEmit, vue-tsc --noEmit, svelte-check, astro check, eslint, vitest run, jest, playwright, prettier --check, deno test/lint/check), PHP (phpunit, pest, phpstan, psalm, pint --test, php-cs-fixer check, composer test/validate, php artisan test), Ruby (rspec, rails test, rake test, rubocop without auto-correct), Java and Kotlin (mvn test/verify/compile and *:check goals, gradle test/check/lint tasks), .NET (dotnet test, dotnet format --verify-no-changes), Elixir (mix test/credo/dialyzer, mix format --check-formatted), Swift (swift test), Dart and Flutter (test, analyze, format --output=none), C and C++ (ctest, clang-tidy, cppcheck, clang-format --dry-run), Rust (cargo test/check/clippy, fmt --check), Go (go test/vet). Launchers such as `bundle exec`, `poetry run`, `uv run` and `php vendor/bin/…` are looked through.
+
+Commands that prompt you: git commit/push/merge/rebase/reset/tag, gh pr create/merge, gh release; migrations and seeds for alembic, Laravel artisan, Django manage.py, Rails, Prisma, Knex, Sequelize, TypeORM, Flyway, Liquibase, dotnet ef, Diesel, sqlx, goose; docker push and compose up, kubectl apply/delete, helm, terraform, pulumi, cdk, sam, serverless; deploys with vercel, fly, netlify, eb, gcloud; ssh, scp, rsync, ansible-playbook.
+
+Entries in `approvedChecks` and `askCommands` match as a prefix, so keep them as specific as the real command: `python manage.py test`, never just `python`.
+
+</details>
 
 > [!WARNING]
-> **Known limits, stated plainly**
+> **Known limits**
 >
-> - The Bash guard matches command text. An allowed runner (`pytest`, `npm test`) can still write files through its own subprocesses. Only Claude Code's sandbox blocks at the OS level; enable it with `/sandbox` once you have checked it does not break the project's hooks.
-> - A Read deny does not stop a script that opens a secret file itself. Same answer: sandbox.
-> - A local install's guards are off until the folder is trusted. Verified: in an untrusted repo the project agent was picked (project beats global by name) but its hooks did not run. After trust was accepted, the repo's own guard blocked the command with `$CLAUDE_PROJECT_DIR` resolved. Headless `-p` sessions cannot accept trust; use the global install for those.
-> - A local install is only as tamper-resistant as the repo: anyone with write access can edit `.claude/hooks/`. Agents still cannot. The global install keeps the guards outside every repo.
+> - The guards read command text. An allowed runner such as `pytest` can still write files through its own subprocesses, and a script can open `.env` by itself. Only Claude Code's sandbox blocks that at the OS level; enable it with `/sandbox` once you have checked it does not break the project's hooks.
+> - A local install's guards are off until you accept the folder's trust dialog once. Verified: before trust, the project agent was picked but its hooks did not run; after trust, the repo's own guard blocked the command. Headless `-p` sessions cannot accept trust, so use the global install for those.
+> - A local install is only as tamper-resistant as the repo: anyone with write access can edit `.claude/hooks/`. Agents cannot. The global install keeps the guards outside every repo.
 
 ## Model policy
 
@@ -343,7 +431,7 @@ tests/                   guards, policy, installer, kit hooks, skill headers
 
 ## The per-project kit
 
-Optional. Five skills and two hooks that are copied **into** a repo and then made specific to it by `/onboard`.
+Optional. Four skills and two hooks that are copied **into** a repo and then made specific to it by `/onboard`.
 
 ```bash
 python3 install.py --kit ~/path/to/repo            # copy; keeps files that already exist
@@ -356,17 +444,18 @@ python3 install.py --kit ~/path/to/repo --remove   # delete unchanged kit files;
 | `/brainstorm <idea>` | Idea, two or three approaches, spec and plan files, approval, build. Lighter than `/factory`, no sub-agents |
 | `/root-cause <symptom>` | Reproduce, gather evidence, confirm the earliest failure, explain plainly, stop before fixing |
 | `/tdd <behavior>` | Red, green, refactor with the project's runner |
-| `/sync-docs [since]` | Diff the main branch since the last sync, propose doc edits for approval |
 | `/verify` | How to launch the app and see a change working |
 
-Each skill opens with a `## Project facts` block. `/onboard` fills it with the repo's real paths and commands, shows the diff, and writes on approval. A fact it cannot fill stays as `<…>` and is reported, never invented. `/sync-docs` is the exception: it fills its own facts on its first run.
+Each skill opens with a `## Project facts` block. `/onboard` fills it with the repo's real paths and commands, shows the diff, and writes on approval. A fact it cannot fill stays as `<…>` and is reported, never invented.
+
+Documentation is deliberately not a kit skill: every repo keeps its docs its own way (a README, a `docs/` folder, a wiki, docstrings, Storybook, a sync script). `/onboard` records where the docs live and how they are kept current in the repo's `CLAUDE.md`, and every `/factory` run ends with a "docs to update" item that proposes the edits or names the repo's own sync command for you to run.
 
 | Hook | Event | Driven by `.claude/factory.json` |
 |---|---|---|
 | `lint_changed_file.py` | after Edit/Write | `lintOnEdit`: glob, cwd, command with `{file}` and `{venv}`; `{file}` is optional, so a project-wide type check such as `tsc --noEmit` is one more entry |
 | `forbidden_patterns.py` | before Edit/Write | `forbiddenPatterns`: glob, regex, message. Blocks only **new** occurrences |
 
-`factory.json` also carries `testPaths`, `approvedChecks` and `askCommands` for the global guards, and `mainBranch` and `docsDir` for `/sync-docs`. Templates: `skills/onboard/templates/factory.json` and `settings.json`; `project/rules/_TEMPLATE.md` shows a path-scoped rule. Refresh a repo after the kit improves with `--kit <repo> --force`, then `/onboard` again.
+`factory.json` also carries `testPaths`, `approvedChecks` and `askCommands` for the global guards. Templates: `skills/onboard/templates/factory.json` and `settings.json`; `project/rules/_TEMPLATE.md` shows a path-scoped rule. Refresh a repo after the kit improves with `--kit <repo> --force`, then `/onboard` again.
 
 ## Check that it works
 
