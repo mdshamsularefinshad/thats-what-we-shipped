@@ -27,6 +27,8 @@ Exit codes: 0 = no opinion (the normal permission flow continues),
             2 = blocked, with the reason on stderr for the agent to read.
 """
 
+from __future__ import annotations
+
 import json
 import os
 import re
@@ -318,6 +320,10 @@ def segment_reason(seg: list[str], role: str, project_checks: list[str]) -> str 
     if role in ("reviewer", "tester") and any(joined == c or joined.startswith(c + " ") for c in project_checks):
         return None
 
+    if name == "sort" and any(a == "-o" or a.startswith(("-o", "--output")) for a in args):
+        return "sort -o writes a file"
+    if name == "uniq" and len([a for a in args if not a.startswith("-")]) > 1:
+        return "uniq with an output operand writes a file"
     if name in READ_ONLY_COMMANDS:
         return None
     if name == "find":

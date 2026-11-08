@@ -27,6 +27,8 @@ No scope file = every edit blocked (fail closed).
 Exit codes: 0 = no opinion, 2 = blocked with the reason on stderr.
 """
 
+from __future__ import annotations
+
 import json
 import os
 import re
@@ -84,7 +86,8 @@ def matches_any(rel_path: str, globs: list[str]) -> bool:
     for glob in globs:
         if not isinstance(glob, str) or not glob:
             continue
-        glob = glob.lstrip("./")
+        if glob.startswith("./"):
+            glob = glob[2:]
         if glob_to_regex(glob).match(rel_path):
             return True
         if glob.endswith("/") and rel_path.startswith(glob):  # "backend/tests/" means the directory

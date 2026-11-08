@@ -29,7 +29,7 @@ Use **Erin** (`erin-explorer`) for a broad sweep when the repo is large; read yo
 - tests: runner, layout, how fixtures work, coverage of risky areas; what is missing
 - secrets and config: `.env*`, key files, credentials, their templates; anything committed that should not be
 - existing agent setup: CLAUDE.md, AGENTS.md, `.claude/` (settings, hooks, rules, skills), docs
-- documentation: where the docs live (README, `docs/`, a wiki folder, docstrings, OpenAPI, Storybook), which docs describe which code, and how they are kept current: a `sync-docs` skill, a docs script, a CI job, a CONTRIBUTING rule, or nothing. An existing sync mechanism is the repo's own and is kept as it is; the factory uses it rather than replacing it.
+- documentation: where the docs live (README, `docs/`, a wiki folder, docstrings, OpenAPI, Storybook), which docs describe which code, and how they are kept current: a docs-sync skill or script, a CI job, a CONTRIBUTING rule, or nothing. An existing sync mechanism is the repo's own and is kept as it is; the factory uses it rather than replacing it.
 - deployment: Dockerfiles, compose, CI, deploy scripts, infra
 
 Report findings in plain language with paths. Flag risks (no tests, secrets in repo, no lint) without fixing anything.

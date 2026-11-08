@@ -11,12 +11,12 @@
 
 <p align="center"><b>Seven agents. Four gates. Zero surprise commits.</b></p>
 
-One orchestrator plans and explains, seven focused agents do the work, and nothing ships without your explicit approval at every stage. **Michael** is your main session and runs the show; **Erin, Oscar, Jim, Pam, Darryl, Creed and Dwight** are the sub-agents. Four of them only show up when a condition holds, so a small fix still involves just three.
+One orchestrator plans and explains, seven focused agents do the work, and nothing ships without your explicit approval at every stage. **Michael** is your main session and runs the show; **Erin, Oscar, Jim, Pam, Darryl, Creed and Dwight** are the sub-agents. Three of them only show up when a condition holds, so a small fix still involves just three.
 
 ## Quick start
 
 ```bash
-git clone https://github.com/YOUR-USERNAME/thats-what-we-shipped.git ~/thats-what-we-shipped
+git clone https://github.com/mdarefinsaad/thats-what-we-shipped.git ~/thats-what-we-shipped
 cd ~/thats-what-we-shipped && python3 install.py
 cd ~/path/to/your/repo && claude      # then type: /onboard
 ```
@@ -77,7 +77,9 @@ In short: fewer surprises, cheaper tokens, and a paper trail (spec, plan, approv
 
 ## Install
 
-Requirements: Claude Code 2.1 or newer, Python 3.10 or newer, git. The finish banner is macOS-only; everything else works wherever Claude Code runs.
+Requirements: Claude Code 2.1.295 or newer (the guards use `onFailure: block`, which arrived in that version), Python 3.10 or newer, git. The finish banner is macOS-only; everything else works wherever Claude Code runs. Optional: the `context7` plugin gives Oscar direct library-docs lookups; without it he uses the web.
+
+Tested with Claude Code 2.1.314 on macOS 27 with Python 3.14. Linux is expected to work and has not been tried; Windows is not supported.
 
 Check what you have:
 
@@ -118,7 +120,7 @@ Open a new terminal after installing, then run the three checks again.
 </details>
 
 ```bash
-git clone https://github.com/YOUR-USERNAME/thats-what-we-shipped.git ~/thats-what-we-shipped
+git clone https://github.com/mdarefinsaad/thats-what-we-shipped.git ~/thats-what-we-shipped
 cd ~/thats-what-we-shipped
 python3 -m unittest discover -s tests -q     # all tests must pass
 python3 install.py                           # asks: global or local, which repo, then confirms
@@ -138,7 +140,7 @@ python3 install.py --dry-run                   # show what would change, write n
 
 What the installer does, in both cases:
 
-- Copies the agents, skills and hooks. Merges the permission rules into the settings file, keeping everything you already had. Adds the working rules (global: `~/.claude/CLAUDE.md`; local: `.claude/michael.md`, imported by one line in the repo's `CLAUDE.md`).
+- Copies the agents, skills and hooks. Merges the permission rules into the settings file, keeping everything you already had; your model and plugin choices are never touched. Writes the working rules to `michael.md` next to your `CLAUDE.md` and appends one import line to it (`@michael.md` globally, `@.claude/michael.md` in a repo). Your own `CLAUDE.md` content stays exactly as it was.
 - Backs up `settings.json` and `CLAUDE.md` once as `*.pre-factory`.
 - Writes a receipt, `.factory-manifest.json`, listing every file it owns. Uninstall uses it.
 - Running it again updates in place. Running it twice changes nothing the second time.
@@ -277,7 +279,7 @@ Your own work stays: `docs/planning/` with its specs and plans, anything `/onboa
 |---|---|---|---|---|
 | <img src="assets/faces/erin.png" height="40" alt=""><br>`erin-explorer` | Sonnet, Haiku for a lookup | every non-trivial task | read, search | run commands, edit |
 | <img src="assets/faces/oscar.png" height="40" alt=""><br>`oscar-researcher` | Sonnet | the task touches unfamiliar tech, or you ask | read, search the web, fetch pages, library docs | run commands, edit |
-| <img src="assets/faces/jim.png" height="40" alt=""><br>`jim-architect` | Opus | a real design decision | read, search, look up library docs | run commands, edit |
+| <img src="assets/faces/jim.png" height="40" alt=""><br>`jim-architect` | Opus | a real design decision | read, search | run commands, edit, browse the web |
 | <img src="assets/faces/pam.png" height="40" alt=""><br>`pam-designer` | Opus | the change has a user interface worth designing | read the design system, write a design note or brief | run commands, edit, browse the web |
 | <img src="assets/faces/darryl.png" height="40" alt=""><br>`darryl-implementer` | Opus | after plan approval | edit the approved paths, run the checks you authorized | touch other files, run other commands |
 | <img src="assets/faces/creed.png" height="40" alt=""><br>`creed-tester` | Sonnet | after implementation | edit test files, run test and lint runners | edit production code |
@@ -377,6 +379,7 @@ Entries in `approvedChecks` and `askCommands` match as a prefix, so keep them as
 > **Known limits**
 >
 > - The guards read command text. An allowed runner such as `pytest` can still write files through its own subprocesses, and a script can open `.env` by itself. Only Claude Code's sandbox blocks that at the OS level; enable it with `/sandbox` once you have checked it does not break the project's hooks.
+> - The shell policy looks through `rtk`, `npx`, `sh -c`, `eval`, `env`, `nice`, `time`, `sudo`, git's global options and globs that would match a secret name. It does not see a command assembled from a variable, a shell function defined earlier in the same command, or a script file that does the reading. For the three guarded agents those forms are blocked outright by the stricter guard; the gap is the main session, where you are watching.
 > - A local install's guards are off until you accept the folder's trust dialog once. Verified: before trust, the project agent was picked but its hooks did not run; after trust, the repo's own guard blocked the command. Headless `-p` sessions cannot accept trust, so use the global install for those.
 > - A local install is only as tamper-resistant as the repo: anyone with write access can edit `.claude/hooks/`. Agents cannot. The global install keeps the guards outside every repo.
 
@@ -393,7 +396,7 @@ Entries in `approvedChecks` and `askCommands` match as a prefix, so keep them as
 | <img src="assets/faces/creed.png" height="40" alt=""><br>Creed | Sonnet | Haiku to just run approved checks; Opus for concurrency or migration tests | test design is mid-complexity |
 | <img src="assets/faces/dwight.png" height="40" alt=""><br>Dwight | Opus | Fable for high-risk work (adds his threat pass) or after a critical finding | independence plus strength |
 
-Model choice is per agent file (`model:`), overridable per call by Michael. There is no automatic routing. On a subscription, model choice changes how fast the usage window is consumed; "Sonnet is cheaper" is a reasonable assumption, not a published weighting. Tokens are saved by compact handoffs (paths, not transcripts), the plan file as shared memory, no re-exploration after Erin, no review when nothing changed, conditional agents (Oscar, Jim, Pam) only when their condition holds, and hard caps. The gates, secret protection and tool restrictions never change with the model.
+Model choice is per agent file (`model:`), overridable per call by Michael. The installer does not change your main session's model; run Michael on Opus with `/model opus` (or set it in your settings) for the best planning and explanations. There is no automatic routing. On a subscription, model choice changes how fast the usage window is consumed; "Sonnet is cheaper" is a reasonable assumption, not a published weighting. Tokens are saved by compact handoffs (paths, not transcripts), the plan file as shared memory, no re-exploration after Erin, no review when nothing changed, conditional agents (Oscar, Jim, Pam) only when their condition holds, and hard caps. The gates, secret protection and tool restrictions never change with the model.
 
 ## Where things live
 
@@ -460,7 +463,7 @@ Documentation is deliberately not a kit skill: every repo keeps its docs its own
 ## Check that it works
 
 1. `python3 -m unittest discover -s tests -q` prints OK.
-2. In a new session, the five agent names appear in the agent list.
+2. In a new session, the seven agent names appear in the agent list.
 3. In a demo repo with `.env` and `.env.example`: `cat .env` is denied, `cat .env.example` is allowed.
 4. Ask Dwight to run `echo x > f`, `sed -i`, `python -c`: all blocked.
 5. Ask Creed to edit a production file: blocked. A test file: allowed.
@@ -491,11 +494,11 @@ The reason behind that limit, as we read it: a plugin is a package of behaviours
 
 ## Contributing
 
-Issues and pull requests are welcome. A change to a guard needs a test in `tests/`, and the full suite must pass before review.
+See [CONTRIBUTING.md](CONTRIBUTING.md): how to run the tests, what a guard change needs, and how to try a change on a demo repo. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
-Not chosen yet. Until a `LICENSE` file is added, all rights are reserved.
+Not chosen yet; a `LICENSE` file will be added before the first release.
 
 ---
 

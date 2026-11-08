@@ -23,14 +23,15 @@
         file edited since (by /onboard or by hand) is kept and listed.
         Never touches factory.json, settings, CLAUDE.md or docs/planning.
 
-Global target: agents, skills, hooks and CLAUDE.md go to ~/.claude; the
-settings fragment is merged into ~/.claude/settings.json.
+Global target: agents, skills and hooks go to ~/.claude; the working rules go
+to ~/.claude/michael.md, imported by one line appended to ~/.claude/CLAUDE.md
+(your own rules stay as they are); the settings fragment is merged into
+~/.claude/settings.json.
 
 Local target: the same files go to REPO/.claude; the working rules go to
 REPO/.claude/michael.md, imported by one line appended to REPO/CLAUDE.md;
 hook paths are rewritten from $HOME/.claude to $CLAUDE_PROJECT_DIR/.claude;
-the six ask rules on ~/.claude/* are dropped (Edit(.claude/**) covers them);
-personal imports (lines starting with @) are stripped from the rules.
+the six ask rules on ~/.claude/* are dropped (Edit(.claude/**) covers them).
 
 Each target records what it owns in a .factory-manifest.json next to its
 files, so --check and --uninstall act on exactly that target. settings and
@@ -40,21 +41,28 @@ global CLAUDE.md edited after the install is saved as *.factory-removed
 before the backup replaces it, so nothing the user wrote is lost.
 """
 
-import argparse
-import copy
-import hashlib
-import json
-import os
-import shutil
-import stat
-import subprocess
+from __future__ import annotations
+
 import sys
-from dataclasses import dataclass
+
+if sys.version_info < (3, 10):
+    sys.exit(f"install.py needs Python 3.10 or newer; this is Python {sys.version.split()[0]}. "
+             "See the Install section of the README for how to get one.")
+
+import argparse  # noqa: E402
+import copy  # noqa: E402
+import hashlib  # noqa: E402
+import json  # noqa: E402
+import os  # noqa: E402
+import shutil  # noqa: E402
+import stat  # noqa: E402
+import subprocess  # noqa: E402
+from dataclasses import dataclass  # noqa: E402
 
 REPO = os.path.dirname(os.path.abspath(__file__))
 FRAGMENT = os.path.join(REPO, "settings.fragment.json")
 COPY_DIRS = ("agents", "skills", "hooks")
-IMPORT_LINE = "@.claude/michael.md"
+IMPORT_LINES = {"global": "@michael.md", "local": "@.claude/michael.md"}  # relative to the importing CLAUDE.md
 HOME_PREFIX = "$HOME/.claude"
 LOCAL_PREFIX = "$CLAUDE_PROJECT_DIR/.claude"
 BACKUP_SUFFIX = ".pre-factory"
@@ -65,9 +73,13 @@ class Target:
     kind: str  # "global" | "local"
     claude_dir: str  # ~/.claude or REPO/.claude
     settings: str  # settings file the fragment is merged into
-    rules_file: str  # where CLAUDE.md from this repo lands
-    claude_md: str | None  # local only: the repo CLAUDE.md that imports rules_file
+    rules_file: str  # where CLAUDE.md from this repo lands (michael.md)
+    claude_md: str  # the CLAUDE.md that imports rules_file
     manifest: str
+
+    @property
+    def import_line(self) -> str:
+        return IMPORT_LINES[self.kind]
 
     def describe(self) -> str:
         return self.claude_dir if self.kind == "global" else os.path.dirname(self.claude_dir)
@@ -75,8 +87,8 @@ class Target:
 
 def global_target(home: str | None = None) -> Target:
     home = home or os.path.expanduser("~/.claude")
-    return Target("global", home, os.path.join(home, "settings.json"), os.path.join(home, "CLAUDE.md"), None,
-                  os.path.join(home, ".factory-manifest.json"))
+    return Target("global", home, os.path.join(home, "settings.json"), os.path.join(home, "michael.md"),
+                  os.path.join(home, "CLAUDE.md"), os.path.join(home, ".factory-manifest.json"))
 
 
 def local_target(repo: str, private: bool = False) -> Target:
@@ -116,7 +128,11 @@ def find_repo(path: str) -> str:
     root = git(folder, "rev-parse", "--show-toplevel")
     if not root:
         raise ValueError(f"not inside a git repository: {folder} (is git installed, and is this the right folder?)")
-    return os.path.realpath(root)
+    root = os.path.realpath(root)
+    if root == os.path.realpath(os.path.expanduser("~")):
+        raise ValueError("that folder resolves to your home directory (a dotfiles repo?); "
+                         "a local install needs a project repository, or use --global")
+    return root
 
 
 def repo_status(root: str) -> str:
@@ -143,16 +159,14 @@ def planned_copies(target: Target) -> list[tuple[str, str]]:
 
 
 def render(src: str, target: Target) -> str:
-    """File content as it should land in `target`. Global copies are verbatim."""
+    """File content as it should land in `target`."""
     with open(src, encoding="utf-8") as fh:
         text = fh.read()
-    if target.kind == "global":
-        return text
     rel = os.path.relpath(src, REPO)
-    if rel.startswith("agents" + os.sep):
-        return text.replace(HOME_PREFIX, LOCAL_PREFIX)
-    if rel == "CLAUDE.md":
-        return "".join(line for line in text.splitlines(True) if not line.startswith("@")).lstrip("\n")
+    if rel == "CLAUDE.md":  # the rules file never carries imports of its own
+        text = "".join(line for line in text.splitlines(True) if not line.startswith("@")).lstrip("\n")
+    if target.kind == "local" and rel.startswith("agents" + os.sep):
+        text = text.replace(HOME_PREFIX, LOCAL_PREFIX)
     return text
 
 
@@ -184,7 +198,10 @@ def read_json(path: str) -> dict:
     if not os.path.exists(path):
         return {}
     with open(path, encoding="utf-8") as fh:
-        return json.load(fh)
+        try:
+            return json.load(fh)
+        except ValueError as err:
+            sys.exit(f"{path} is not valid JSON ({err}). Fix it, then run install.py again; nothing was changed.")
 
 
 def write_json(path: str, data: dict) -> None:
@@ -224,10 +241,10 @@ def merge_settings(existing: dict, fragment: dict) -> dict:
 
 
 def import_state(target: Target) -> str:
-    """'same' when REPO/CLAUDE.md already imports the rules, 'new' when the file is missing, else 'update'."""
+    """'same' when the CLAUDE.md already imports the rules, 'new' when the file is missing, else 'update'."""
     if not os.path.exists(target.claude_md):
         return "new"
-    return "same" if IMPORT_LINE in read_text(target.claude_md).splitlines() else "update"
+    return "same" if target.import_line in read_text(target.claude_md).splitlines() else "update"
 
 
 # ---------------------------------------------------------------- actions
@@ -241,9 +258,6 @@ def install(target: Target, dry_run: bool) -> None:
         print(f"  [{state:6}] {os.path.relpath(dst, target.claude_dir)}")
         if dry_run:
             continue
-        if target.kind == "global" and dst == target.rules_file and os.path.exists(dst) \
-                and not os.path.exists(dst + BACKUP_SUFFIX):
-            shutil.copy2(dst, dst + BACKUP_SUFFIX)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         with open(dst, "w", encoding="utf-8") as fh:
             fh.write(content)
@@ -252,21 +266,20 @@ def install(target: Target, dry_run: bool) -> None:
 
     previous = read_json(target.manifest)
     claude_md_created = previous.get("claude_md_created", False)
-    if target.kind == "local":
-        state = import_state(target)
-        print(f"  [{state:6}] {os.path.relpath(target.claude_md, os.path.dirname(target.claude_dir))}  ({IMPORT_LINE})")
-        if not dry_run and state != "same":
-            claude_md_created = claude_md_created or state == "new"
-            text = read_text(target.claude_md) if state == "update" else ""
-            with open(target.claude_md, "w", encoding="utf-8") as fh:
-                fh.write((text.rstrip("\n") + "\n\n" if text else "") + IMPORT_LINE + "\n")
+    state = import_state(target)
+    print(f"  [{state:6}] {os.path.relpath(target.claude_md, os.path.dirname(target.claude_dir))}  ({target.import_line})")
+    if not dry_run and state != "same":
+        claude_md_created = claude_md_created or state == "new"
+        text = read_text(target.claude_md) if state == "update" else ""
+        with open(target.claude_md, "w", encoding="utf-8") as fh:
+            fh.write((text.rstrip("\n") + "\n\n" if text else "") + target.import_line + "\n")
 
     existing = read_json(target.settings)
     merged = merge_settings(existing, fragment_for(target))
     changed = merged != existing
     print(f"{os.path.basename(target.settings)}: {('would change' if dry_run else 'updated') if changed else 'unchanged'}"
-          f" (model → {merged.get('model')!r}, deny rules: {len(merged.get('permissions', {}).get('deny', []))},"
-          f" ask rules: {len(merged.get('permissions', {}).get('ask', []))})")
+          f" (deny rules: {len(merged.get('permissions', {}).get('deny', []))},"
+          f" ask rules: {len(merged.get('permissions', {}).get('ask', []))}; your model and plugins are untouched)")
     if dry_run:
         print("Dry run only; nothing changed.")
         return
@@ -278,7 +291,6 @@ def install(target: Target, dry_run: bool) -> None:
         print(f"  backed up {os.path.basename(target.settings)} → {os.path.basename(backup)}")
     if changed:
         write_json(target.settings, merged)
-    rules_backup = target.rules_file + BACKUP_SUFFIX
     write_json(target.manifest, {
         "repo": REPO,
         "kind": target.kind,
@@ -288,9 +300,8 @@ def install(target: Target, dry_run: bool) -> None:
         "settings_backup": backup if os.path.exists(backup) else None,
         "claude_md": target.claude_md,
         "claude_md_created": claude_md_created,
-        "claude_md_backup": rules_backup if target.kind == "global" and os.path.exists(rules_backup) else None,
+        "import_line": target.import_line,
         "settings_digest": digest(target.settings),
-        "rules_digest": digest(target.rules_file),
     })
     print(f"manifest written: {target.manifest}")
     if target.kind == "local":
@@ -312,8 +323,8 @@ def check(target: Target) -> int:
         elif read_text(dst) != render(src, target):
             print(f"  differs : {os.path.relpath(dst, target.claude_dir)}")
             drift += 1
-    if target.kind == "local" and import_state(target) != "same":
-        print(f"  {target.claude_md} does not import {IMPORT_LINE}")
+    if import_state(target) != "same":
+        print(f"  {target.claude_md} does not import {target.import_line}")
         drift += 1
     if merge_settings(read_json(target.settings), fragment_for(target)) != read_json(target.settings):
         print(f"  {os.path.basename(target.settings)} lacks part of settings.fragment.json")
@@ -354,16 +365,16 @@ def uninstall(target: Target) -> None:
         os.remove(settings)
         print(f"  removed {os.path.basename(settings)} (created by install)")
 
-    if target.kind == "global":
-        rules_backup = manifest.get("claude_md_backup")
-        if rules_backup and os.path.exists(rules_backup):
-            keep_edits(target.rules_file, manifest.get("rules_digest"))
-            shutil.move(rules_backup, target.rules_file)
-            print("  restored CLAUDE.md from backup")
+    rules_backup = manifest.get("claude_md_backup")  # installs before 2026-11-08 replaced the global CLAUDE.md
+    if rules_backup and os.path.exists(rules_backup):
+        keep_edits(target.claude_md, manifest.get("rules_digest"))
+        shutil.move(rules_backup, target.claude_md)
+        print("  restored CLAUDE.md from backup")
     else:
-        claude_md = manifest.get("claude_md", target.claude_md)
+        claude_md = manifest.get("claude_md") or target.claude_md
+        import_line = manifest.get("import_line", target.import_line)
         if os.path.exists(claude_md):
-            lines = [line for line in read_text(claude_md).splitlines(True) if line.rstrip("\n") != IMPORT_LINE]
+            lines = [line for line in read_text(claude_md).splitlines(True) if line.rstrip("\n") != import_line]
             text = "".join(lines).rstrip("\n") + "\n" if "".join(lines).strip() else ""
             if manifest.get("claude_md_created") and not text:
                 os.remove(claude_md)
@@ -371,7 +382,7 @@ def uninstall(target: Target) -> None:
             else:
                 with open(claude_md, "w", encoding="utf-8") as fh:
                     fh.write(text)
-                print(f"  removed {IMPORT_LINE} from CLAUDE.md")
+                print(f"  removed {import_line} from CLAUDE.md")
     os.remove(target.manifest)
     if target.kind == "local" and not os.listdir(target.claude_dir):
         os.rmdir(target.claude_dir)
@@ -459,7 +470,7 @@ def ask_repo() -> str:
     print("\nWhich repository?")
     print("  Press Enter to use the current folder, or paste a path.")
     print("  Tip: in another terminal, cd into the repo and run `pwd`, or drag the folder")
-    print("  from Finder into this window to paste its path.")
+    print("  from your file manager into this window to paste its path.")
     while True:
         try:
             return find_repo(ask(f"Path [{os.getcwd()}]: ", os.getcwd()))
@@ -495,11 +506,10 @@ def dialogue(home: str | None = None) -> tuple[str, Target]:
             sys.exit(0)
         print(f"\nThis removes {len(manifest.get('files', []))} files under {target.claude_dir},")
         print(f"  {settings_undo(manifest)},")
-        if target.kind == "local":
-            print(f"  and drops the line {IMPORT_LINE} from {manifest.get('claude_md')}.")
+        if manifest.get("claude_md_backup"):
+            print("  and restores CLAUDE.md from its pre-install backup.")
         else:
-            print("  and restores CLAUDE.md from its pre-install backup." if manifest.get("claude_md_backup")
-                  else "  and leaves CLAUDE.md in place (there was none before the install).")
+            print(f"  and drops the line {manifest.get('import_line', target.import_line)} from {manifest.get('claude_md')}.")
         print("Files you added yourself are not touched.")
         confirm("Remove? [y/N]: ")
         return "uninstall", target

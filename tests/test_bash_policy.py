@@ -35,11 +35,15 @@ class SecretFiles(unittest.TestCase):
         "cat backend/vertex-service-account.json", "cat creds/google_credentials.json", "ls secrets/",
         "cat ~/.npmrc", "cat ~/.netrc", "grep TOKEN .env", "python3 -c 'print(1)' && cat .env",
         "cat src/app.py | tee .env", "cat '.env'", 'cat ".env.staging"', "cat ~/.docker/config.json",
+        # wrappers, shells and globs
+        "sh -c 'cat .env'", "bash -c \"ls && cat .env\"", "eval 'cat .env'", "env cat .env", "nice -n 5 cat .env",
+        "time cat .env", "cat .e*", "cat .en?", "cat id_*", "cat keys/*.pem", "FOO=1 cat .env",
     ]
     ALLOW = [
         "cat .env.example", "rtk read .env.example", "cat .env.sample", "cat config/.env.template",
         "cat src/app.py", "git status", "ls -la", "grep -rn SECRET src/", "cat environment.md",
         "cat .envrc.example", "python3 -m pytest tests -q", "cat README.md",
+        "cat *.json", "ls .editorconfig", "cat .eslintrc.js", "sh -c 'ls -la'", "cat i*",
     ]
 
     def test_denied(self):
@@ -77,6 +81,10 @@ class ConsequentialCommands(unittest.TestCase):
         "helm upgrade --install app ./chart", "pulumi up", "cdk deploy", "sam deploy --guided", "serverless deploy",
         "vercel", "vercel --prod", "vercel deploy", "fly deploy", "netlify deploy --prod", "ansible-playbook site.yml",
         "cd app && npx prisma migrate reset",
+        # wrappers, shells and git global options
+        "sh -c 'git commit -m x'", "bash -c \"git push origin main\"", "eval 'git push'", "nice git push", "time git push",
+        "env GIT_AUTHOR_NAME=a git commit -m x", "git -C . commit -m x", "git -c user.name=a commit -m x",
+        "git --git-dir=.git push", "sudo docker push repo/img",
     ]
     NONE = [
         "git status", "git diff", "git log --oneline", "rtk git status", "git commit --help | head -1" if False else "git show HEAD",
@@ -88,7 +96,7 @@ class ConsequentialCommands(unittest.TestCase):
         "npx prisma generate", "npx prisma migrate status", "npx knex migrate:status", "dotnet ef migrations list",
         "flyway info", "liquibase status", "helm list", "pulumi preview", "cdk diff", "vercel ls", "fly status",
         "bundle exec rspec", "bundle exec rails db:migrate:status", "poetry run pytest -q", "uv run ruff check .",
-        "npx typeorm migration:show",
+        "npx typeorm migration:show", "sh -c 'git status'", "git -C . status", "time pytest -q",
     ]
 
     def test_ask(self):

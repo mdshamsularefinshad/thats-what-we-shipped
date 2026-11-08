@@ -119,6 +119,7 @@ class BashGuardReviewerAndTester(ProjectDir):
         "poetry install", "poetry run python app.py", "uv pip install requests", "uv run alembic upgrade head",
         "bundle exec cap production deploy", "php vendor/bin/some-script",
         "npx vue-tsc", "npx vue-tsc -b", "npx astro build", "npx astro dev",
+        "sort -o out.txt in.txt", "sort --output=out.txt in.txt", "uniq in.txt out.txt",
         "echo x > /tmp/f",
         "echo x >> notes.txt",
         "cat < input.txt",
@@ -238,6 +239,15 @@ class BashGuardImplementer(ProjectDir):
 
 
 class EditScopeImplementer(ProjectDir):
+    def test_dot_paths_can_be_approved(self):
+        self.write_scope(approved_paths=[".github/workflows/ci.yml", "./.eslintrc.js", ".storybook/**"])
+        for path in (".github/workflows/ci.yml", ".eslintrc.js", ".storybook/main.ts"):
+            with self.subTest(path=path):
+                res = run_hook(EDIT_SCOPE, "implementer", edit_payload(path, self.project), self.project)
+                self.assertEqual(res.returncode, 0, res.stderr)
+        res = run_hook(EDIT_SCOPE, "implementer", edit_payload("github/workflows/ci.yml", self.project), self.project)
+        self.assertEqual(res.returncode, 2)
+
     def test_approved_paths_only(self):
         self.write_scope()
         allowed = ["backend/app/controllers/session_controller.py",

@@ -1,7 +1,7 @@
 """Skill header commands (!`...`) must not use command substitution.
 
-Hooks that rewrite commands (rtk turns `ls` into `rtk ls`) reformat output,
-so a path built from $(...) breaks: a skill header once printed "none" instead of the branch.
+A hook that rewrites commands (a token-saving wrapper, for example) can reformat
+their output, so a path built from $(...) inside a header breaks silently.
 
     python3 -m unittest -v tests/test_skill_headers.py
 """
@@ -13,7 +13,7 @@ import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HEADER = re.compile(r"!`([^`]*)`")
-OLD_SYNC_DOCS = 'Last synced commit: !`cat "$(ls -d docs/wiki 2>/dev/null || echo docs)/.last-sync" 2>/dev/null || echo "none"`'
+BAD_HEADER = 'Last synced commit: !`cat "$(ls -d docs 2>/dev/null || echo notes)/.marker" 2>/dev/null || echo "none"`'
 
 
 def header_commands(text: str) -> list[str]:
@@ -21,8 +21,8 @@ def header_commands(text: str) -> list[str]:
 
 
 class SkillHeaders(unittest.TestCase):
-    def test_detector_flags_the_old_sync_docs_line(self):
-        self.assertIn("$(", header_commands(OLD_SYNC_DOCS)[0])
+    def test_detector_flags_command_substitution(self):
+        self.assertIn("$(", header_commands(BAD_HEADER)[0])
 
     def test_no_command_substitution_in_headers(self):
         paths = glob.glob(os.path.join(REPO, "**", "SKILL.md"), recursive=True)

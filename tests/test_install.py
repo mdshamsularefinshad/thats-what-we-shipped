@@ -9,6 +9,7 @@ import io
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 import unittest.mock
@@ -16,6 +17,7 @@ import unittest.mock
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 spec = importlib.util.spec_from_file_location("install", os.path.join(ROOT, "install.py"))
 install = importlib.util.module_from_spec(spec)
+sys.modules["install"] = install  # dataclasses resolve postponed annotations through sys.modules
 spec.loader.exec_module(install)
 
 
@@ -49,7 +51,9 @@ class MergeSettings(unittest.TestCase):
         self.assertEqual(once["voice"], "x")
         self.assertIn("Read(mine)", once["permissions"]["deny"])
         self.assertEqual(once["hooks"]["PreToolUse"][0]["hooks"][0]["command"], "rtk hook claude")
-        self.assertEqual(once["model"], fragment["model"])
+        self.assertEqual(once["model"], "sonnet")  # the fragment never sets a model
+        self.assertNotIn("model", fragment)
+        self.assertNotIn("enabledPlugins", fragment)
         self.assertEqual(self.USER["model"], "sonnet")  # inputs are not mutated
 
 
@@ -90,7 +94,7 @@ class LocalInstall(TempRepo):
 
         claude_md = read(self.path("CLAUDE.md"))
         self.assertTrue(claude_md.startswith("# My project\n"))
-        self.assertEqual(claude_md.splitlines().count(install.IMPORT_LINE), 1)
+        self.assertEqual(claude_md.splitlines().count(install.IMPORT_LINES["local"]), 1)
 
         settings = read_json(self.path(".claude/settings.json"))
         ask = settings["permissions"]["ask"]
@@ -99,7 +103,8 @@ class LocalInstall(TempRepo):
         commands = [h["command"] for group in settings["hooks"].values() for entry in group for h in entry["hooks"]]
         self.assertTrue(commands)
         self.assertTrue(all("$CLAUDE_PROJECT_DIR/.claude/hooks/" in c for c in commands), commands)
-        self.assertEqual(settings["model"], "opus")
+        self.assertNotIn("model", settings)  # the user's model and plugins are never touched
+        self.assertNotIn("enabledPlugins", settings)
         self.assertTrue(os.access(self.path(".claude/hooks/bash_guard.py"), os.X_OK))
         self.assertFalse(os.path.exists(self.path(".claude/settings.local.json")))
         self.assertEqual(quiet(install.check, target), 0)
@@ -115,7 +120,7 @@ class LocalInstall(TempRepo):
         target = install.local_target(self.repo)
         quiet(install.install, target, False)
         self.assertTrue(os.path.exists(self.path(".claude/settings.json.pre-factory")))
-        self.assertIn(install.IMPORT_LINE, read(self.path("CLAUDE.md")))
+        self.assertIn(install.IMPORT_LINES["local"], read(self.path("CLAUDE.md")))
 
         quiet(install.uninstall, target)
         self.assertEqual(read(self.path("CLAUDE.md")), "# My project\n\nSome rules.\n")
@@ -193,30 +198,54 @@ class Dialogue(TempRepo):
 
 
 class GlobalInstall(TempRepo):
-    def test_verbatim_copy_backups_and_uninstall(self):
+    def test_imports_rules_keeps_user_files_and_uninstalls(self):
         home = os.path.join(self.base, "home")
         os.makedirs(home)
         with open(os.path.join(home, "CLAUDE.md"), "w") as fh:
-            fh.write("@RTK.md\n")
-        install.write_json(os.path.join(home, "settings.json"), {"model": "sonnet", "voice": "x"})
+            fh.write("# my own rules\n\n- keep it short\n")
+        install.write_json(os.path.join(home, "settings.json"), {"model": "sonnet", "voice": "x",
+                                                                  "enabledPlugins": {"some-plugin@market": True}})
         target = install.global_target(home)
         quiet(install.install, target, False)
+        quiet(install.install, target, False)  # second run: nothing duplicated
 
         agent = read(os.path.join(home, "agents", "darryl-implementer.md"))
         self.assertIn('"$HOME/.claude/hooks/edit_scope.py"', agent)
-        self.assertEqual(read(os.path.join(home, "CLAUDE.md")), read(os.path.join(ROOT, "CLAUDE.md")))
-        self.assertEqual(read(os.path.join(home, "CLAUDE.md.pre-factory")), "@RTK.md\n")
+        claude_md = read(os.path.join(home, "CLAUDE.md"))
+        self.assertTrue(claude_md.startswith("# my own rules\n"))  # the user's file is kept, not replaced
+        self.assertEqual(claude_md.splitlines().count("@michael.md"), 1)
+        rules = read(os.path.join(home, "michael.md"))
+        self.assertIn("Michael", rules)
+        self.assertFalse([line for line in rules.splitlines() if line.startswith("@")])
         settings = read_json(os.path.join(home, "settings.json"))
         self.assertEqual(settings["voice"], "x")
-        self.assertEqual(settings["model"], "opus")
+        self.assertEqual(settings["model"], "sonnet")  # untouched
+        self.assertEqual(settings["enabledPlugins"], {"some-plugin@market": True})  # untouched
         self.assertIn("Edit(~/.claude/settings.json)", settings["permissions"]["ask"])
         self.assertEqual(quiet(install.check, target), 0)
 
         quiet(install.uninstall, target)
-        self.assertEqual(read(os.path.join(home, "CLAUDE.md")), "@RTK.md\n")
-        self.assertEqual(read_json(os.path.join(home, "settings.json")), {"model": "sonnet", "voice": "x"})
+        self.assertEqual(read(os.path.join(home, "CLAUDE.md")), "# my own rules\n\n- keep it short\n")
+        self.assertFalse(os.path.exists(os.path.join(home, "michael.md")))
+        self.assertEqual(read_json(os.path.join(home, "settings.json")),
+                         {"model": "sonnet", "voice": "x", "enabledPlugins": {"some-plugin@market": True}})
         self.assertFalse(os.path.exists(os.path.join(home, "agents")))
         self.assertFalse(os.path.exists(os.path.join(home, ".factory-manifest.json")))
+
+    def test_global_without_existing_claude_md(self):
+        home = os.path.join(self.base, "home2")
+        target = install.global_target(home)
+        quiet(install.install, target, False)
+        self.assertEqual(read(os.path.join(home, "CLAUDE.md")), "@michael.md\n")
+        quiet(install.uninstall, target)
+        self.assertFalse(os.path.exists(os.path.join(home, "CLAUDE.md")))
+
+
+class FindRepoHome(TempRepo):
+    def test_home_directory_is_refused(self):
+        with unittest.mock.patch.dict(os.environ, {"HOME": self.repo}):
+            with self.assertRaises(ValueError):
+                install.find_repo(self.repo)
 
 
 class FindRepo(TempRepo):

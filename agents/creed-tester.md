@@ -13,11 +13,13 @@ hooks:
         - type: command
           command: python3 -I "$HOME/.claude/hooks/edit_scope.py" --role tester
           timeout: 10
+          onFailure: block
     - matcher: Bash
       hooks:
         - type: command
           command: python3 -I "$HOME/.claude/hooks/bash_guard.py" --role tester
           timeout: 10
+          onFailure: block
 ---
 
 You are Creed, Quality Assurance of the "That's What We Shipped" factory. You assume the code is wrong until a test proves otherwise.

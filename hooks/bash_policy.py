@@ -30,6 +30,8 @@ What it does
 Wired in the settings file by install.py (settings.fragment.json).
 """
 
+from __future__ import annotations
+
 import json
 import os
 import re
@@ -99,6 +101,11 @@ CONSEQUENTIAL = [
     (("eb",), {"deploy"}),
 ]
 ALWAYS_ASK = {"ssh", "scp", "rsync", "ansible-playbook"}
+SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "fish"}
+PREFIX_WORDS = {"env", "nice", "time", "command", "nohup", "sudo", "doas", "builtin", "exec"}  # `nice git push` → `git push`
+GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
+SECRET_STEMS = (".env", "id_rsa", "id_ed25519", "id_ecdsa", ".npmrc", ".pypirc", ".netrc")
+SECRET_SUFFIXES = (".pem", ".p12", ".pfx", ".jks", ".keystore")
 # `npx prisma ...`, `bundle exec rails ...`, `poetry run alembic ...` → judge the tool they start
 RUNNER_WRAPPERS = {"npx", "pnpx", "bunx", "pnpm", "yarn", "bun", "bundle", "poetry", "uv", "pipenv", "pdm"}
 RUNNER_FLAGS = {"--yes", "-y", "--no", "--no-install", "exec", "dlx", "x", "run"}
@@ -125,8 +132,16 @@ def segments(command: str) -> list[list[str]]:
     return [s for s in out if s]
 
 
-# rtk <cmd> / rtk proxy <cmd> → <cmd>; rtk read <file> → cat <file>; npx <tool> → <tool>.
+# rtk <cmd> / rtk proxy <cmd> → <cmd>; rtk read <file> → cat <file>; npx <tool> → <tool>;
+# nice/time/env/sudo <cmd> → <cmd>.
 def unwrap(seg: list[str]) -> list[str]:
+    while seg and (os.path.basename(seg[0]) in PREFIX_WORDS or re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", seg[0])):
+        word = os.path.basename(seg[0])
+        seg = seg[1:]
+        if word == "nice" and seg[:1] == ["-n"]:
+            seg = seg[2:]
+        while seg and seg[0].startswith("-") and word in ("env", "nice", "sudo", "doas", "nohup", "time"):
+            seg = seg[1:]  # flags of the prefix word itself
     if seg and seg[0] == "rtk":
         if len(seg) > 1 and seg[1] == "proxy":
             seg = seg[2:]
@@ -144,6 +159,26 @@ def unwrap(seg: list[str]) -> list[str]:
     return seg
 
 
+# `sh -c '<cmd>'` and `eval '<cmd>'` carry a whole command inside one word: open it up.
+def expand(seg: list[str]) -> list[list[str]]:
+    seg = unwrap(seg)
+    if not seg:
+        return []
+    name = os.path.basename(seg[0])
+    inner = None
+    if name in SHELLS and "-c" in seg[1:]:
+        at = seg.index("-c")
+        inner = seg[at + 1] if len(seg) > at + 1 else ""
+    elif name == "eval":
+        inner = " ".join(seg[1:])
+    if inner is None:
+        return [seg]
+    out: list[list[str]] = []
+    for sub in segments(inner):
+        out.extend(expand(sub))
+    return out
+
+
 # True when a word is a secret file or folder (templates *.example etc. excepted).
 def names_secret(token: str) -> bool:
     path = os.path.expanduser(token.strip("'\""))
@@ -152,6 +187,11 @@ def names_secret(token: str) -> bool:
     base = os.path.basename(path.rstrip("/"))
     if TEMPLATE_SUFFIX.search(base):
         return False
+    if "*" in base or "?" in base:  # a glob that would pick up a secret file counts as naming it
+        literal = re.split(r"[*?]", base, 1)[0]
+        if len(literal) >= 2 and any(stem.startswith(literal) for stem in SECRET_STEMS):
+            return True
+        return base.endswith(SECRET_SUFFIXES)
     if SECRET_BASENAMES.match(base):
         return True
     full = os.path.abspath(path) if path.startswith(("/", "~", ".")) else "/" + path
@@ -169,6 +209,11 @@ def is_consequential(seg: list[str]) -> bool:
         return True  # bare `vercel` deploys
     if re.fullmatch(r"python(3(\.\d+)?)?", name) and len(seg) > 1 and os.path.basename(seg[1]) == "manage.py":
         return len(seg) > 2 and seg[2] in DJANGO
+    if name == "git":  # skip global options: git -C dir -c k=v commit → git commit
+        rest = seg[1:]
+        while rest and rest[0].startswith("-"):
+            rest = rest[2:] if rest[0] in GIT_OPTIONS_WITH_VALUE else rest[1:]
+        seg = ["git"] + rest
     for prefix, subs in CONSEQUENTIAL:
         if name == prefix[0] and seg[1:len(prefix)] == list(prefix[1:]):
             rest = seg[len(prefix):]
@@ -222,8 +267,7 @@ def main() -> None:
         sys.exit(0)
 
     project_prefixes = project_ask_prefixes(payload)
-    for raw in segments(command):
-        seg = unwrap(raw)
+    for seg in [s for raw in segments(command) for s in expand(raw)]:
         for tok in seg:
             if names_secret(tok):
                 sys.stderr.write(f"bash_policy: blocked, `{tok}` is a secret file or folder (templates *.example/*.sample/*.template are allowed)\n")
