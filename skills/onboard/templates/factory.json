@@ -6,6 +6,9 @@
   "approvedChecks": [
     "npm run build"
   ],
+  "askCommands": [
+    "make deploy"
+  ],
   "lintOnEdit": [
     {
       "glob": "backend/**/*.py",

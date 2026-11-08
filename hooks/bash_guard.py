@@ -63,11 +63,13 @@ ALLOWED_NPM_SCRIPTS = re.compile(r"^(lint|test|tests|typecheck|type-check|check|
 NOT_APPROVED = "not on the approved command list for this role"
 
 
+# Block the command: print why to stderr and exit with code 2.
 def fail(reason: str, command: str) -> None:
     sys.stderr.write(f"bash_guard: blocked `{command}`: {reason}\n")
     sys.exit(2)
 
 
+# Read a JSON file; return {} if it is missing or broken.
 def load_json(path: str) -> dict:
     try:
         with open(path, encoding="utf-8") as fh:
@@ -77,10 +79,12 @@ def load_json(path: str) -> dict:
         return {}
 
 
+# Squash all whitespace to single spaces, so two spellings of a command compare equal.
 def normalize(command: str) -> str:
     return " ".join(command.split())
 
 
+# Remove the redirects that write no file (2>&1, >/dev/null) before checking for real ones.
 def strip_harmless_redirects(command: str) -> str:
     """Drop stderr-to-stdout and to-/dev/null redirects: they read and write nothing."""
     command = re.sub(r"\s*2>&1", "", command)
@@ -89,12 +93,14 @@ def strip_harmless_redirects(command: str) -> str:
     return command
 
 
+# Split a command into words the way the shell would, keeping && | ; as separate tokens.
 def tokenize(command: str) -> list[str]:
     lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
     lexer.whitespace_split = True
     return list(lexer)
 
 
+# Cut the word list at && || | ; so each small command can be judged on its own.
 def split_segments(tokens: list[str]) -> list[list[str]]:
     segments: list[list[str]] = [[]]
     for tok in tokens:
@@ -105,6 +111,7 @@ def split_segments(tokens: list[str]) -> list[list[str]]:
     return [seg for seg in segments if seg]
 
 
+# Unwrap `rtk ...` / `rtk proxy ...` so the real command underneath gets checked.
 def strip_rtk(seg: list[str]) -> list[str]:
     """`rtk <cmd>` and `rtk proxy <cmd>` wrap a command to save tokens; judge the wrapped command."""
     if seg and seg[0] == "rtk":
@@ -112,10 +119,12 @@ def strip_rtk(seg: list[str]) -> list[str]:
     return seg
 
 
+# True for python, python3, python3.12 and so on.
 def is_python(name: str) -> bool:
     return re.fullmatch(r"python(3(\.\d+)?)?", name) is not None
 
 
+# Allow only git commands that look (log, diff, status...); return why if it could change the repo.
 def git_reason(args: list[str]) -> str | None:
     if not args:
         return "bare git"
@@ -142,6 +151,7 @@ def git_reason(args: list[str]) -> str | None:
     return None
 
 
+# Allow ruff only when it checks; block --fix and format without --check (they rewrite files).
 def ruff_reason(args: list[str]) -> str | None:
     if "--fix" in args or "--unsafe-fixes" in args:
         return "ruff --fix edits files"
@@ -150,12 +160,17 @@ def ruff_reason(args: list[str]) -> str | None:
     return None
 
 
+# Allow only known npx check tools (tsc --noEmit, eslint, vitest run...) in their read-only form.
 def npx_reason(args: list[str]) -> str | None:
     if not args:
         return "bare npx"
     tool, targs = args[0], args[1:]
-    if tool == "tsc":
-        return None if "--noEmit" in targs else "tsc without --noEmit writes output"
+    if tool in ("tsc", "vue-tsc"):
+        return None if "--noEmit" in targs else f"{tool} without --noEmit writes output"
+    if tool == "svelte-check":
+        return None
+    if tool == "astro":
+        return None if targs[:1] == ["check"] else "astro is allowed only as `astro check`"
     if tool == "eslint":
         return "eslint --fix edits files" if "--fix" in targs else None
     if tool == "vitest":
@@ -167,6 +182,7 @@ def npx_reason(args: list[str]) -> str | None:
     return f"npx {tool} is not on the approved list"
 
 
+# Decide on test and lint tools (pytest, npm test, cargo test...); return why if not allowed.
 def runner_reason(name: str, args: list[str]) -> str | None:
     """Test and lint runners, allowed for reviewer and tester only."""
     if name == "pytest":
@@ -203,9 +219,91 @@ def runner_reason(name: str, args: list[str]) -> str | None:
         return None
     if name == "go" and args[:1] and args[0] in ("test", "vet"):
         return None
+    # tool launchers: judge the tool they start
+    if name in ("bundle",) and args[:1] == ["exec"] and len(args) > 1:
+        return runner_reason(os.path.basename(args[1]), args[2:])
+    if name in ("poetry", "uv", "pipenv", "pdm") and args[:1] == ["run"] and len(args) > 1:
+        return runner_reason(os.path.basename(args[1]), args[2:])
+    if name == "php" and args and os.path.basename(args[0]) in ("phpunit", "pest", "phpstan", "psalm", "pint"):
+        return runner_reason(os.path.basename(args[0]), args[1:])
+    # PHP
+    if name == "php":
+        return None if args[:2] == ["artisan", "test"] else "php is allowed only as `php artisan test` or `php vendor/bin/phpunit|pest|phpstan`"
+    if name in ("artisan", "sail"):
+        return None if (args[:1] == ["test"] or args[:2] == ["artisan", "test"]) else f"{name} is allowed only as `{name} test`"
+    if name in ("phpunit", "pest", "phpstan"):
+        return None
+    if name == "psalm":
+        return "psalm --alter edits files" if "--alter" in args else None
+    if name == "pint":
+        return None if "--test" in args else "pint without --test reformats files"
+    if name == "php-cs-fixer":
+        return None if (args[:1] == ["check"] or "--dry-run" in args) else "php-cs-fixer fix rewrites files; use `check` or --dry-run"
+    if name == "composer":
+        return None if (args[:1] and args[0] in ("test", "validate", "show", "outdated", "audit", "check-platform-reqs")) else "composer is allowed only as test/validate/show/outdated/audit"
+    # Ruby
+    if name == "rspec":
+        return None
+    if name == "rails" and args[:1] == ["test"]:
+        return None
+    if name == "rake" and args[:1] and args[0].split(":")[0] == "test":
+        return None
+    if name == "rubocop":
+        return "rubocop with auto-correct edits files" if any(a in ("-a", "-A", "--auto-correct", "--autocorrect", "--autocorrect-all", "--fix-layout") for a in args) else None
+    # Java / Kotlin
+    if name in ("mvn", "mvnw"):
+        goals = [a for a in args if not a.startswith("-")]
+        return None if goals and all(g in ("test", "verify", "compile", "validate", "checkstyle:check", "spotless:check", "pmd:check") for g in goals) else f"{name} is allowed only for test/verify/compile/validate and *:check goals"
+    if name in ("gradle", "gradlew"):
+        tasks = [a for a in args if not a.startswith("-")]
+        return None if tasks and all(t.split(":")[-1] in ("test", "check", "lint", "ktlintCheck", "detekt", "spotlessCheck") for t in tasks) else f"{name} is allowed only for test/check/lint tasks"
+    # .NET
+    if name == "dotnet":
+        if args[:1] == ["test"]:
+            return None
+        if args[:1] == ["format"] and "--verify-no-changes" in args:
+            return None
+        if args[:2] == ["ef", "migrations"] and args[2:3] == ["list"]:
+            return None
+        if args[:2] == ["ef", "dbcontext"] and args[2:3] in (["list"], ["info"]):
+            return None
+        return "dotnet is allowed only as `dotnet test`, `dotnet format --verify-no-changes`, `dotnet ef migrations list`"
+    # Elixir
+    if name == "mix":
+        if args[:1] in (["test"], ["credo"], ["dialyzer"]):
+            return None
+        if args[:1] == ["format"] and "--check-formatted" in args:
+            return None
+        return "mix is allowed only as test/credo/dialyzer/format --check-formatted"
+    # Swift, Dart, Flutter
+    if name == "swift" and args[:1] == ["test"]:
+        return None
+    if name in ("flutter", "dart"):
+        if args[:1] in (["test"], ["analyze"]):
+            return None
+        if args[:1] == ["format"] and ("--output=none" in args or args[1:3] in (["-o", "none"], ["--output", "none"])):
+            return None
+        return f"{name} is allowed only as test/analyze/format --output=none"
+    # C / C++
+    if name in ("ctest", "clang-tidy", "cppcheck"):
+        return None
+    if name == "clang-format":
+        return None if ("--dry-run" in args or "-n" in args) else "clang-format without --dry-run rewrites files"
+    # Deno, Bun
+    if name == "deno":
+        if args[:1] in (["test"], ["lint"], ["check"]):
+            return None
+        if args[:1] == ["fmt"] and "--check" in args:
+            return None
+        return "deno is allowed only as test/lint/check/fmt --check"
+    if name == "bun":
+        if args[:1] == ["test"] or (args[:1] == ["run"] and len(args) > 1 and ALLOWED_NPM_SCRIPTS.match(args[1])):
+            return None
+        return "bun is allowed only as `bun test` or test/lint/typecheck scripts"
     return NOT_APPROVED
 
 
+# Judge one small command for this role: None means allowed, a text means blocked and why.
 def segment_reason(seg: list[str], role: str, project_checks: list[str]) -> str | None:
     """None if the segment is allowed for this role, otherwise why not."""
     seg = strip_rtk(seg)
@@ -237,6 +335,7 @@ def segment_reason(seg: list[str], role: str, project_checks: list[str]) -> str 
     return runner_reason(name, args)
 
 
+# Entry point: read the hook input, run every check in order, exit 0 (allow) or 2 (block).
 def main() -> None:
     argv = sys.argv[1:]
     role = argv[1] if len(argv) == 2 and argv[0] == "--role" and argv[1] in ROLES else None

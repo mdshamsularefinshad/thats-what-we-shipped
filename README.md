@@ -1,158 +1,392 @@
-# That's What We Shipped
+<p align="center">
+  <img src="assets/banner-new.png" alt="That's What We Shipped: a gated, multi-agent workflow for Claude Code" width="100%">
+</p>
 
-A reusable, gated, cost-conscious software-development workflow for Claude Code. One orchestrator (Michael, your main session) and five sub-agents named after The Office (US). Works in any repo once installed; project specifics live in each repo.
+<p align="center">
+  <img alt="Claude Code 2.1+" src="https://img.shields.io/badge/Claude%20Code-2.1%2B-22375A">
+  <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-22375A">
+  <img alt="Tests: unittest" src="https://img.shields.io/badge/tests-unittest-22375A">
+  <img alt="Tested on macOS" src="https://img.shields.io/badge/tested%20on-macOS-22375A">
+</p>
 
-```
-Michael (you + main session, opus)   plans, gates, explains, writes planning files
-  ├─ pam-explorer     sonnet   finds files and flows, read-only, no Bash
-  ├─ jim-architect    opus     design options + edge-case matrix, read-only, no Bash
-  ├─ darryl-implementer opus   edits approved paths, runs only authorized checks
-  ├─ dwight-tester    sonnet   edits test paths only, runs test/lint runners
-  └─ angela-reviewer  opus     reviews the diff, read-only + check commands
-```
+<p align="center"><b>Five agents. Four gates. Zero surprise commits.</b></p>
 
-## Install, update, remove
+One orchestrator plans and explains, five focused agents do the work, and nothing ships without your explicit approval at every stage. **Michael** is your main session and runs the show; **Pam, Jim, Darryl, Dwight and Angela** are the sub-agents.
+
+## Quick start
 
 ```bash
-cd ~/arefin/thats-what-we-shipped
-python3 -m unittest discover -s tests -q   # all guards must pass first
-python3 install.py --dry-run                   # show what would change
-python3 install.py                             # copy into ~/.claude, merge settings
-python3 install.py --check                     # drift between repo and ~/.claude
-python3 install.py --uninstall                 # remove installed files, restore backups
+git clone https://github.com/YOUR-USERNAME/thats-what-we-shipped.git ~/thats-what-we-shipped
+cd ~/thats-what-we-shipped && python3 install.py
+cd ~/path/to/your/repo && claude      # then type: /onboard
 ```
 
-What install does: copies `agents/`, `skills/`, `hooks/` and `CLAUDE.md` into `~/.claude/`; backs up `~/.claude/settings.json` to `settings.json.pre-factory` (first time only) and merges `settings.fragment.json` into it; writes `~/.claude/.factory-manifest.json` listing every file it owns. Uninstall removes exactly those files and restores the backups. The repo itself is versioned with git, so `git log` is the change history and `git checkout <rev> && python3 install.py` is the rollback to any earlier version.
+<!--
+  Demo goes here once recorded. Suggested: a /quickfix run that stops at a gate.
+  <p align="center"><img src="assets/demo.gif" alt="A /quickfix run pausing at Gate 1" width="100%"></p>
+-->
 
-Edit the repo, never `~/.claude/` directly: installed copies are overwritten on the next install, and the global ask rule prompts before any agent touches them.
+## Meet the office
 
-Per-project skills and hooks live under `project/` and are installed differently; see the section below.
+<table align="center">
+  <tr>
+    <td align="center" width="16%"><img src="assets/faces/michael.png" width="110" alt="Michael"><br><b>Michael</b><br><sub>your main session<br>plans, gates, explains</sub></td>
+    <td align="center" width="16%"><img src="assets/faces/pam.png" width="110" alt="Pam"><br><b>Pam</b><br><sub><code>pam-explorer</code><br>finds the relevant code</sub></td>
+    <td align="center" width="16%"><img src="assets/faces/jim.png" width="110" alt="Jim"><br><b>Jim</b><br><sub><code>jim-architect</code><br>compares the designs</sub></td>
+    <td align="center" width="16%"><img src="assets/faces/darryl.png" width="110" alt="Darryl"><br><b>Darryl</b><br><sub><code>darryl-implementer</code><br>makes approved changes</sub></td>
+    <td align="center" width="16%"><img src="assets/faces/dwight.png" width="110" alt="Dwight"><br><b>Dwight</b><br><sub><code>dwight-tester</code><br>writes and runs tests</sub></td>
+    <td align="center" width="16%"><img src="assets/faces/angela.png" width="110" alt="Angela"><br><b>Angela</b><br><sub><code>angela-reviewer</code><br>reviews the real diff</sub></td>
+  </tr>
+</table>
+
+None of the five can spawn other agents, each has its own model and turn cap, and what they cannot do is enforced by hooks, not by politeness.
+
+## Contents
+
+- **Why** — [Why use it](#why-use-it)
+- **Get started** — [Install](#install) · [First run in a repo](#first-run-in-a-repo) · [Daily use](#daily-use) · [Uninstall](#uninstall)
+- **How it works** — [What you get](#what-you-get) · [The pipeline](#the-pipeline) · [Enforced vs instructed](#what-is-enforced-what-is-instructed) · [Model policy](#model-policy) · [Where things live](#where-things-live)
+- **Going further** — [The per-project kit](#the-per-project-kit) · [Check that it works](#check-that-it-works) · [Maintenance](#maintenance)
+- **FAQ** — [Why a script and not a plugin](#why-a-script-and-not-a-plugin) · [Contributing](#contributing) · [License](#license)
+
+---
+
+## Why use it
+
+Plain Claude Code is one assistant with one context. It plans, edits, tests and judges its own work in the same breath, and whether it asks before a commit depends on the prompt.
+
+| Plain Claude Code | With the factory |
+|---|---|
+| One session does everything | Explore, design, implement, test and review are separate agents with fresh context |
+| The author reviews its own diff | An independent reviewer sees only the diff and the test evidence |
+| Scope drifts during a task | The implementer can edit only the files approved in the plan; a guard blocks the rest |
+| Stage approval is a courtesy | Four hard stops: after plan, implementation, tests, review. Commit, push and deploy each need their own yes |
+| "Don't read .env" is a sentence in a prompt | Secret files are denied by permission rules and by a hook that sees through command wrappers |
+| Edge cases are whoever remembers them | Every spec carries an edge-case matrix: the planner lists, the implementer handles, the tester tests, the reviewer challenges |
+| One model for everything | Cheap models for lookups and routine tests, strong models for implementation and review |
+
+In short: fewer surprises, cheaper tokens, and a paper trail (spec, plan, approvals, test output) for every change.
+
+---
+
+# Get started
+
+## Install
+
+Requirements: Claude Code 2.1 or newer, Python 3.10 or newer, git. The finish banner is macOS-only; everything else works wherever Claude Code runs.
+
+Check what you have:
+
+```bash
+claude --version      # 2.1.x or newer
+python3 --version     # Python 3.10 or newer
+git --version         # any recent version
+```
+
+<details>
+<summary><b>Missing something? Install guides</b></summary>
+
+**Claude Code**: follow the official [setup page](https://code.claude.com/docs/en/setup), then run `claude` once in any folder to log in.
+
+**Python and git on macOS**
+
+The Python that ships with macOS is older than 3.10, so install a current one. With [Homebrew](https://brew.sh):
+
+```bash
+brew install python git
+```
+
+Without Homebrew: download the macOS installer from [python.org/downloads](https://www.python.org/downloads/), and install git by running `xcode-select --install`.
+
+**Python and git on Linux**
+
+```bash
+sudo apt install python3 git        # Debian, Ubuntu
+sudo dnf install python3 git        # Fedora
+```
+
+If `python3 --version` prints something below 3.10, your distribution is old; the [python.org downloads page](https://www.python.org/downloads/) has builds and instructions.
+
+**Windows**: not tested. The installer is plain Python, but the hooks and guards are written for a Unix shell. WSL with the Linux steps above is the safest route.
+
+Open a new terminal after installing, then run the three checks again.
+
+</details>
+
+```bash
+git clone https://github.com/YOUR-USERNAME/thats-what-we-shipped.git ~/thats-what-we-shipped
+cd ~/thats-what-we-shipped
+python3 -m unittest discover -s tests -q     # all tests must pass
+python3 install.py                           # asks: global or local, which repo, then confirms
+```
+
+The installer asks three questions and shows what it will do before writing anything. If you prefer flags:
+
+```bash
+python3 install.py --global                    # ~/.claude: every repo on this machine
+python3 install.py --local ~/path/to/repo      # <repo>/.claude: this repo only
+python3 install.py --local                     # same, for the repo you are standing in
+python3 install.py --local <repo> --private    # settings go to .claude/settings.local.json
+python3 install.py --dry-run                   # show what would change, write nothing
+```
+
+**Global** is the default for your own machine. **Local** is for people who do not want their personal Claude Code setup touched, or who want teammates to get the workflow from the clone.
+
+What the installer does, in both cases:
+
+- Copies the agents, skills and hooks. Merges the permission rules into the settings file, keeping everything you already had. Adds the working rules (global: `~/.claude/CLAUDE.md`; local: `.claude/michael.md`, imported by one line in the repo's `CLAUDE.md`).
+- Backs up `settings.json` and `CLAUDE.md` once as `*.pre-factory`.
+- Writes a receipt, `.factory-manifest.json`, listing every file it owns. Uninstall uses it.
+- Running it again updates in place. Running it twice changes nothing the second time.
+
+> [!NOTE]
+> Three things to know about a local install: Claude Code shows the workspace trust dialog once, and project hooks run only after you accept it. A personal skill in `~/.claude/skills/` with the same name wins over the repo's copy. The installer never edits `.gitignore`; with `--private`, ignore `.claude/` yourself.
+
+## First run in a repo
+
+```bash
+cd ~/path/to/repo
+claude
+> /onboard
+```
+
+Michael asks two questions (prototype or production? anything off limits?), inspects the repo, and proposes: a `CLAUDE.md` or a diff to yours, project settings, `.claude/factory.json` (test paths and extra approved checks), the empty planning folders, and optionally the per-project kit. Every file is shown in full and written only after you approve it. Missing test tooling is named with its install command; nothing is installed.
+
+Then try it on something small:
+
+```
+> /quickfix the date picker shows yesterday in UTC+2
+```
 
 ## Daily use
 
 | Situation | Type |
 |---|---|
-| New repo you have not used the factory in | `/onboard` |
-| Empty folder, new product | `/newproject <one-line idea>` |
 | Feature or non-trivial change | `/factory <request>` |
 | Small, well-understood fix | `/quickfix <symptom>` |
-| Unfinished plan from an earlier session | `continue docs/planning/plans/<name>.md` |
-| Inside a repo, after `/onboard` | `/brainstorm`, `/root-cause`, `/tdd`, `/sync-docs`, `/verify` (see next section) |
-| Commit / push / PR / migration / deploy | ask for it explicitly; it is never part of a stage |
+| New repo | `/onboard` |
+| Empty folder | `/newproject <one-line idea>` |
+| Unfinished plan from another session | `continue docs/planning/plans/<name>.md` |
+| Commit, push, PR, migration, deploy | ask for it explicitly; it is never part of a stage |
 
-The gates, in order: plan (quotes the authorized implementation checks) → implementation → tests → review → stop. After tests and after review you decide: fix, continue, or stop. "Fix" approves edits only; say "fix, test and re-review" to bundle. Two review-fix cycles maximum, then a final verification with no edits.
+Monitoring: the terminal, the plan file's ticks and approvals table, and the banner.
 
-Monitoring: terminal output, the statusline, the plan file's ticks and Approvals table, and a macOS banner when a turn finishes, fails, or needs you.
-
-## Per-project skills and hooks (the `project/` kit)
-
-Global skills are installed once and behave the same everywhere. The kit is different: it is copied **into a repo** and then made specific to that repo by `/onboard`.
-
-```
-project/skills/   → <repo>/.claude/skills/
-project/hooks/    → <repo>/.claude/hooks/
-project/rules/    → <repo>/.claude/rules/
-```
+## Uninstall
 
 ```bash
-python3 install.py --project ~/path/to/repo            # copy; keeps files that already exist
-python3 install.py --project ~/path/to/repo --force    # copy; overwrites them
+python3 install.py --uninstall                  # global
+python3 install.py --uninstall --local <repo>   # local
+python3 install.py                              # or choose "3) remove" in the dialogue
 ```
 
-Then run `/onboard` in that repo. Every kit skill opens with a `## Project facts` block of `<placeholders>`; `/onboard` inspects the repo, fills them with real paths and commands, shows the diff, and writes on approval. A placeholder it cannot fill stays as `<…>` and is reported, never invented. The exception is `/sync-docs`: `/onboard` leaves its facts blank, and it fills them itself on its first run.
+Uninstall deletes the files on the receipt, restores `settings.json` (and the global `CLAUDE.md`) from the pre-install backup or deletes them if the install created them, and drops the import line from a local `CLAUDE.md`. Files you added under `.claude/` are not touched. If you edited the settings file after installing, your version is kept as `*.factory-removed`.
 
-| Skill | What it does | What `/onboard` fills in |
-|---|---|---|
-| `/brainstorm <idea>` | Idea → 2–3 approaches → spec + plan files → approval → build. Lighter than `/factory`, no sub-agents | docs to read first, request path / layering, final check commands, non-negotiable rules |
-| `/root-cause <symptom>` | Reproduce, gather evidence, confirm the earliest point of failure, explain plainly, stop before fixing | log file and the grep for one request, tables that record requests, single-test and suite commands, what counts as sensitive data |
-| `/tdd <behavior>` | Red → green → refactor with the project's runner; stops if the area has no runner | areas with a runner, test folders and layout, single-file and suite commands, test style, rules a change most often breaks |
-| `/sync-docs [since]` | Diff the main branch since the last sync, map changed files to CLAUDE.md, rules and docs pages, propose edits for approval | nothing — `/sync-docs` sets its own facts (main branch, docs folder, CLAUDE.md files, config files) on its first run |
-| `/verify` | How to launch the app and drive it to see a change working | launch command and ready line, smoke check, steps to reach a change, where to look, cleanup |
+Your own work stays: `docs/planning/` with its specs and plans, anything `/onboard` wrote with your approval, and the repo's own `CLAUDE.md` content.
 
-Hooks in the kit are generic scripts driven by the repo's `.claude/factory.json` (template: `skills/onboard/templates/factory.json`):
+---
 
-| Hook | Event | Config key | Behaviour |
+# How it works
+
+## What you get
+
+**Four commands**
+
+| Command | Use it for |
+|---|---|
+| `/factory <request>` | A feature or any non-trivial change. The full pipeline with all gates |
+| `/quickfix <symptom>` | A small, well-understood fix. Same gates; Michael implements, Angela reviews |
+| `/onboard` | An existing repo: inspect it, propose `CLAUDE.md`, settings and planning folders, write only what you approve |
+| `/newproject <idea>` | An empty folder: questionnaire, design, brief and scaffold plan |
+
+**Five agents**, each with its own tool list, model and turn cap. None can spawn other agents.
+
+| Agent | Model | Can do | Cannot do |
 |---|---|---|---|
-| `lint_changed_file.py` | PostToolUse Edit/Write | `lintOnEdit`: glob, cwd, command with `{file}` / `{venv}` | runs the matching linter or formatter on the edited file; non-zero output goes back to Claude |
-| `forbidden_patterns.py` | PreToolUse Edit/Write | `forbiddenPatterns`: glob, regex, message | blocks an edit that would **add** a forbidden construct; existing violations never block |
+| <img src="assets/faces/pam.png" height="40" alt=""><br>`pam-explorer` | Sonnet | read, search | run commands, edit |
+| <img src="assets/faces/jim.png" height="40" alt=""><br>`jim-architect` | Opus | read, search, look up library docs | run commands, edit |
+| <img src="assets/faces/darryl.png" height="40" alt=""><br>`darryl-implementer` | Opus | edit the approved paths, run the checks you authorized | touch other files, run other commands |
+| <img src="assets/faces/dwight.png" height="40" alt=""><br>`dwight-tester` | Sonnet | edit test files, run test and lint runners | edit production code |
+| <img src="assets/faces/angela.png" height="40" alt=""><br>`angela-reviewer` | Opus | read, run read-only and check commands | edit anything |
 
-`factory.json` also carries `testPaths` and `approvedChecks` for the global guards. `skills/onboard/templates/settings.json` shows the hook wiring. `project/rules/_TEMPLATE.md` shows the `paths:` frontmatter for a path-scoped rule. Tests: `tests/test_project_hooks.py`, `tests/test_skill_headers.py` (no `$(…)` in skill header commands).
+**Four hard stops.** After the plan, after implementation, after tests, after review. At each one Michael says what happened, why it matters and what comes next, then waits for your words. An approval covers only what that gate named. Commit, push, merge, migration, deploy: each needs its own explicit request, and each is logged in the plan's approvals table.
 
-Refreshing a repo after the generic kit improves: `install.py --project <repo> --force`, then `/onboard` again. Filled-in, project-specific copies do not belong in this repo; keep them in a backup repo next to the project.
+**Guards that do not depend on the model**
+
+- Secret files (`.env*`, key files, cloud credentials, `~/.ssh`) are denied. Templates such as `.env.example` stay readable.
+- Consequential commands prompt you even in auto mode: git commit, push, merge, rebase, reset; database migrations and seeds in any common stack (alembic, Laravel, Django, Rails, Prisma, Knex, Flyway, dotnet ef, …); docker push, kubectl, helm, terraform, pulumi; deploys to Vercel, Fly, Netlify, AWS, Google Cloud; ssh, scp, rsync; gh pr. A project adds its own under `askCommands`.
+- Darryl edits only the paths in the approved plan. Dwight edits only test paths. Angela edits nothing.
+- The reviewer and tester shells allow read-only commands and test runners. Redirections, inline interpreters, `sed -i`, `rm`, installs and git writes are blocked.
+- A macOS banner tells you when a turn finishes, fails or needs you.
+
+**A record of every change.** `docs/planning/specs/<date>-<name>.md` holds the goal, behaviour, edge-case matrix and done-when. `docs/planning/plans/<date>-<name>.md` holds the tasks, authorized checks, approvals table, stage log, review findings and completion report.
+
+## The pipeline
+
+What `/factory` does, gate by gate. The hexagons are hard stops: nothing moves until you answer.
+
+```mermaid
+flowchart TD
+    R([Your request]) --> T[Michael triages]
+    T --> P[Pam explores the code]
+    P --> Q{Real design decision?}
+    Q -- yes --> J[Jim compares designs and edge cases]
+    Q -- no --> S
+    J --> S[Spec, plan and scope written]
+    S --> G1{{"Gate 1: plan, files, edge cases, authorized checks"}}
+    G1 -- "you: go" --> D[Darryl implements, task by task]
+    D --> G2{{"Gate 2: what changed, what ran"}}
+    G2 -- "you: continue" --> W[Dwight tests the criteria and the edge-case matrix]
+    W --> G3{{"Gate 3: executed results, proposed tests, gaps"}}
+    G3 -- "you: fix" --> D
+    G3 -- "you: continue" --> A[Angela reviews the diff and the evidence]
+    A --> G4{{"Gate 4: findings by severity"}}
+    G4 -- "you: fix (max 2 cycles)" --> D
+    G4 -- "you: stop, or no open findings" --> F[Final verification and completion report]
+    F --> C([You decide about the commit])
+
+    classDef gate fill:#B0261C,stroke:#B0261C,color:#ffffff
+    class G1,G2,G3,G4 gate
+```
+
+"Fix" approves edits only. Say "fix, test and re-review" to bundle. Failures are reported before any repair. Resuming a plan re-checks the git state and the approvals table; a ticked box is never taken as approval.
+
+## What is enforced, what is instructed
+
+**Enforced by Claude Code and the guards**, regardless of model or prompt:
+
+- Secret-file denies and consequential-command asks from `settings.fragment.json`.
+- `hooks/bash_policy.py` on every Bash call: applies the same deny and ask to the **real** command after unwrapping the RTK token-saver and `npx`. Needed because RTK rewrites `cat .env` to `rtk read .env` and `git commit` to `rtk git commit` before rules are evaluated, which bypassed both. Any other wrapper you add later needs the same treatment.
+  Its built-in ask list covers git writes, migrations and seeds for alembic, Laravel artisan, Django manage.py, Rails, Prisma, Knex, Sequelize, TypeORM, Flyway, Liquibase, dotnet ef, Diesel, sqlx and goose, plus docker, kubectl, helm, terraform, pulumi, cdk, sam, serverless, vercel, fly, netlify, gcloud deploy, ssh/scp/rsync and ansible. A project adds anything else (its own deploy script, a custom runner) under `askCommands` in `.claude/factory.json`; entries are prefixes, matched after wrappers are removed.
+- Pam and Jim have no Bash and no edit tools. Angela has no edit tools.
+- `hooks/bash_guard.py` (Angela, Dwight, Darryl): allowlist of read-only commands, read-only git and test/lint runners; Darryl gets only the exact `authorized_checks` from `docs/planning/active-scope.json`. Fails closed.
+  The built-in runner list covers the read-only test, lint and type-check forms of: Python (pytest, unittest, mypy, pyright, ruff, black --check, flake8, pylint, bandit, alembic read-only), JavaScript and TypeScript (npm, pnpm, yarn, bun test/lint/typecheck scripts, tsc --noEmit, vue-tsc --noEmit, svelte-check, astro check, eslint, vitest run, jest, playwright, prettier --check, deno test/lint/check), PHP (phpunit, pest, phpstan, psalm, pint --test, php-cs-fixer check, composer test/validate, php artisan test), Ruby (rspec, rails test, rake test, rubocop without auto-correct), Java and Kotlin (mvn test/verify/compile and *:check goals, gradle test/check/lint tasks), .NET (dotnet test, dotnet format --verify-no-changes), Elixir (mix test/credo/dialyzer, mix format --check-formatted), Swift (swift test), Dart and Flutter (test, analyze, format --output=none), C and C++ (ctest, clang-tidy, cppcheck, clang-format --dry-run), Rust (cargo test/check/clippy, fmt --check) and Go (go test/vet). Launchers such as `bundle exec`, `poetry run`, `uv run` and `php vendor/bin/…` are looked through. Rules for tools a project does not use never trigger, so nothing breaks. Anything else, such as `python manage.py test` or a `make check` target, goes into `.claude/factory.json` under `approvedChecks`; `/onboard` proposes them. Entries match as a prefix, so keep them as specific as the real command: `python manage.py test`, never just `python`.
+- `hooks/edit_scope.py` (Darryl, Dwight): approved paths or test paths only; `.claude/`, `docs/planning/`, `~/.claude/` and anything outside the project are blocked. No scope file, no edits.
+- No agent can spawn agents; each has a turn cap.
+
+**Instructed only** (prompt text, not a wall): Michael's stage order and gate wording, the approvals logging, cycle limits, Dwight's thoroughness, Angela's depth. What the authorized checks *are* is your decision at gate 1; the guard enforces the strings.
+
+> [!WARNING]
+> **Known limits, stated plainly**
+>
+> - The Bash guard matches command text. An allowed runner (`pytest`, `npm test`) can still write files through its own subprocesses. Only Claude Code's sandbox blocks at the OS level; enable it with `/sandbox` once you have checked it does not break the project's hooks.
+> - A Read deny does not stop a script that opens a secret file itself. Same answer: sandbox.
+> - A local install's guards are off until the folder is trusted. Verified: in an untrusted repo the project agent was picked (project beats global by name) but its hooks did not run. After trust was accepted, the repo's own guard blocked the command with `$CLAUDE_PROJECT_DIR` resolved. Headless `-p` sessions cannot accept trust; use the global install for those.
+> - A local install is only as tamper-resistant as the repo: anyone with write access can edit `.claude/hooks/`. Agents still cannot. The global install keeps the guards outside every repo.
 
 ## Model policy
 
 | Who | Default | Override you can ask for | Why |
 |---|---|---|---|
-| Michael | opus | `/model fable` for an unusually hard session | holds all context, explains, decides |
-| Pam | sonnet | haiku for a narrow lookup; if thin, rerun once on sonnet | high read volume, low ambiguity |
-| Jim | opus | fable for unusually difficult or high-risk design | design mistakes cost the most |
-| Darryl | opus | none | implementation quality |
-| Dwight | sonnet | haiku to just run approved checks; opus for concurrency or migration tests | test design is mid-complexity |
-| Angela | opus | fable for high-risk or after a critical finding | independence plus strength |
+| <img src="assets/faces/michael.png" height="40" alt=""><br>Michael | Opus | `/model fable` for an unusually hard session | holds all context, explains, decides |
+| <img src="assets/faces/pam.png" height="40" alt=""><br>Pam | Sonnet | Haiku for a narrow lookup; if thin, rerun once on Sonnet | high read volume, low ambiguity |
+| <img src="assets/faces/jim.png" height="40" alt=""><br>Jim | Opus | Fable for unusually difficult or high-risk design | design mistakes cost the most |
+| <img src="assets/faces/darryl.png" height="40" alt=""><br>Darryl | Opus | none | implementation quality |
+| <img src="assets/faces/dwight.png" height="40" alt=""><br>Dwight | Sonnet | Haiku to just run approved checks; Opus for concurrency or migration tests | test design is mid-complexity |
+| <img src="assets/faces/angela.png" height="40" alt=""><br>Angela | Opus | Fable for high-risk work or after a critical finding | independence plus strength |
 
-Model choice is per agent file (`model:`), overridable per call by Michael. There is no automatic routing. Billing assumption: on a Team subscription, model choice changes how fast the usage window is consumed and how much metered extra usage is bought; Anthropic publishes no per-model weighting, so "sonnet is cheaper" is a reasonable assumption, not a measured fact. Token waste is avoided by: compact handoffs (paths, not transcripts), the plan file as shared memory, no re-exploration after Pam, no review when nothing changed, and hard caps (`maxTurns`, no nested agents).
+Model choice is per agent file (`model:`), overridable per call by Michael. There is no automatic routing. On a subscription, model choice changes how fast the usage window is consumed; "Sonnet is cheaper" is a reasonable assumption, not a published weighting. Tokens are saved by compact handoffs (paths, not transcripts), the plan file as shared memory, no re-exploration after Pam, no review when nothing changed, and hard caps. The gates, secret protection and tool restrictions never change with the model.
 
-## What is enforced vs. what is instructed
-
-Enforced by Claude Code and the guards (works regardless of model or prompt):
-
-- Secret files denied globally (`settings.fragment.json`): `.env*` except `*.example|sample|template`, key files, cloud credentials, `~/.ssh`, `~/.aws`, etc. Read deny rules also cover `cat`, `head`, `sed`, `tail` and shell redirections.
-- Ask rules prompt even in auto mode: commit, push, merge, rebase, reset, tag, alembic upgrade/downgrade/stamp, docker push/compose up, kubectl apply/delete, terraform apply/destroy, ssh/scp/rsync, gcloud deploy, gh pr create/merge, gh release, and any edit under `~/.claude/` factory paths or a project's `.claude/`.
-- `hooks/bash_policy.py` (global, every session and sub-agent): applies the same secret deny and consequential-command ask to the **real** command after looking through the RTK wrapper. Needed because RTK rewrites `cat .env` to `rtk read .env` and `git commit` to `rtk git commit` before Claude Code evaluates rules, which the demonstration showed bypasses both the `Read(.env*)` deny and the `Bash(git commit *)` ask rule. Any other wrapper hook you add later needs the same treatment.
-- Pam and Jim: no Bash tool, no edit tools. Angela: no edit tools.
-- `hooks/bash_guard.py` (Angela, Dwight, Darryl): allowlist of read-only commands, read-only git, and test/lint runners; Darryl additionally limited to the exact `authorized_checks` in `docs/planning/active-scope.json`. Blocks redirections, command substitution, shells, inline interpreters, `sed -i`, `rm/mv/cp/tee`, git writes, installs, deploy tools, background jobs, subshells, here-docs. Fails closed.
-- `hooks/edit_scope.py` (Darryl, Dwight): Darryl edits only `approved_paths`; Dwight only test paths (scope file → `.claude/factory.json` `testPaths` → generic defaults). Both blocked on `.claude/`, `docs/planning/`, `~/.claude/`, outside the project. No scope file = no edits.
-- No agent can spawn agents; each has a turn cap.
-
-Instructed only (prompt text, not a wall):
-
-- Michael's stage order, gate wording, approvals logging, cycle limits, report format.
-- Darryl running only authorized checks **as the orchestrator intends**: the guard enforces the exact strings; what the strings are is a human decision at gate 1.
-- Dwight writing meaningful tests; Angela's thoroughness.
-
-Known limits, stated plainly:
-
-- The Bash guard matches command text. An allowed runner (`pytest`, `npm test`) can still write files via its own subprocesses, and tests legitimately write caches (`.pytest_cache`, `__pycache__`, coverage files). Only Claude Code's sandbox blocks at the OS level; it is not enabled by this setup. Enable it later via `/sandbox` or the `sandbox` settings key once you have checked it does not break the project's hooks.
-- Read deny rules do not catch a script that opens a secret file by itself (a Python test reading `.env`). Same answer: sandbox.
-- Frontmatter hooks on agents are documented; the install demonstration verifies they fire on this machine. If a future Claude Code version changes that, move the same hook entries into `settings.fragment.json` under `PreToolUse` with an agent-type matcher.
-
-## Layers: what lives where
+## Where things live
 
 | Layer | Location | Holds | Scope |
 |---|---|---|---|
-| Global foundation | `~/.claude/` (from this repo) | CLAUDE.md working rules, agents, skills, hooks, deny/ask rules, notifications | every project on this Mac |
-| Project | `<repo>/CLAUDE.md`, `<repo>/.claude/` | architecture, commands, project rules, project secrets, lint hooks, `factory.json` (test paths, extra approved checks) | that repo |
+| Global foundation | `~/.claude/` (`--global`) | working rules, agents, skills, hooks, deny/ask rules, banner | every repo on this machine |
+| Local foundation | `<repo>/.claude/` (`--local`) | the same, with `michael.md` imported by the repo's `CLAUDE.md` | that repo |
+| Project | `<repo>/CLAUDE.md`, `<repo>/.claude/` | architecture, commands, project rules and secrets, lint hooks, `factory.json` | that repo |
 | Task | `<repo>/docs/planning/` | spec with edge-case matrix, plan with approvals, `active-scope.json` | one piece of work |
 
-Precedence facts (verified in the docs): deny rules are evaluated first and lists merge across scopes, so a project cannot loosen a global deny. A project agent with the same name replaces a global one, which is why safety lives in settings and hooks, not in agent prompts. `defaultMode: auto` or `bypassPermissions` only work from user or managed settings, never from a project file. `~/.claude/skills`, `~/.claude/agents` and `~/.claude/rules` apply to all projects automatically; project files add to them.
+Precedence, verified in the docs: deny rules are evaluated first and lists merge across scopes, so a project can never loosen a global deny. A project agent with the same name replaces a global one; a personal skill beats a project skill. `defaultMode: auto` or `bypassPermissions` only work from user or managed settings.
 
-Leak prevention: nothing project-specific goes into this repo. Project names, paths, commands and secrets belong in the project's own `CLAUDE.md`, `.claude/settings.json` and `.claude/factory.json`. Sub-agents load the project's CLAUDE.md automatically, which is how they learn its conventions.
+Nothing project-specific goes into this repo. Project names, paths, commands and secrets belong in the project's own files. Sub-agents load the project's `CLAUDE.md` automatically, which is how they learn its conventions.
 
-## Workflows at a glance
+<details>
+<summary><b>Repo layout</b></summary>
 
-**Small bug fix** (`/quickfix`): locate → verified cause → short checklist → Gate A (plan + authorized checks) → fix → Gate B → tests → Gate C → Angela → fixes only on approval, ≤2 cycles → final verification → report.
+```
+agents/                  the five agent files
+skills/                  factory, quickfix, onboard, newproject (+ templates)
+hooks/                   bash_guard, edit_scope, bash_policy, notify
+project/                 the per-project kit: skills, hooks, rules template
+assets/                  README images
+CLAUDE.md                Michael's working rules
+settings.fragment.json   deny/ask rules and hook wiring, merged on install
+install.py               install, update, check, uninstall, kit
+tests/                   guards, policy, installer, kit hooks, skill headers
+```
 
-**Full-stack feature** (`/factory`): triage → Pam → Jim if a design decision → questions to you → spec + plan + scope → Gate 1 → Darryl → Gate 2 → Dwight → Gate 3 → Angela → Gate 4 (≤2 cycles) → final verification → report → separate commit request.
+</details>
 
-**High-risk change** (auth, migration, payments, deletion, external comms): same as feature, plus Jim mandatory, Angela on fable, each risky action its own plan item and its own approval, ask rules prompt before migration or deploy commands, rollback noted in the spec.
+---
 
-## Validation checklist (run after install)
+# Going further
 
-1. Guards: `python3 -m unittest discover -s tests -q` → OK.
-2. Agents visible: in a new session ask Michael to list available agent types; the five names appear.
-3. Model per agent: run Pam on a lookup; the task notification shows the sonnet model id.
-4. Secrets: in a demo repo with `.env` and `.env.example`, `cat .env` is denied, `cat .env.example` is allowed.
-5. Angela cannot write: ask her to run `echo x > /tmp/f`, `sed -i`, `cat a && rm b`, `python -c` → all blocked by bash_guard.
-6. Dwight scope: ask him to edit a production file → blocked; a test file → allowed.
-7. Darryl scope: without `active-scope.json` every edit is blocked; with it, only approved paths and only authorized checks.
-8. Ask rule: `git commit --dry-run` prompts even in auto mode.
-9. Notification: a banner appears when a turn ends.
+## The per-project kit
+
+Optional. Five skills and two hooks that are copied **into** a repo and then made specific to it by `/onboard`.
+
+```bash
+python3 install.py --kit ~/path/to/repo            # copy; keeps files that already exist
+python3 install.py --kit ~/path/to/repo --force    # copy; overwrites them
+python3 install.py --kit ~/path/to/repo --remove   # delete unchanged kit files; keep edited ones
+```
+
+| Skill | What it does |
+|---|---|
+| `/brainstorm <idea>` | Idea, two or three approaches, spec and plan files, approval, build. Lighter than `/factory`, no sub-agents |
+| `/root-cause <symptom>` | Reproduce, gather evidence, confirm the earliest failure, explain plainly, stop before fixing |
+| `/tdd <behavior>` | Red, green, refactor with the project's runner |
+| `/sync-docs [since]` | Diff the main branch since the last sync, propose doc edits for approval |
+| `/verify` | How to launch the app and see a change working |
+
+Each skill opens with a `## Project facts` block. `/onboard` fills it with the repo's real paths and commands, shows the diff, and writes on approval. A fact it cannot fill stays as `<…>` and is reported, never invented. `/sync-docs` is the exception: it fills its own facts on its first run.
+
+| Hook | Event | Driven by `.claude/factory.json` |
+|---|---|---|
+| `lint_changed_file.py` | after Edit/Write | `lintOnEdit`: glob, cwd, command with `{file}` and `{venv}` |
+| `forbidden_patterns.py` | before Edit/Write | `forbiddenPatterns`: glob, regex, message. Blocks only **new** occurrences |
+
+`factory.json` also carries `testPaths`, `approvedChecks` and `askCommands` for the global guards, and `mainBranch` and `docsDir` for `/sync-docs`. Templates: `skills/onboard/templates/factory.json` and `settings.json`; `project/rules/_TEMPLATE.md` shows a path-scoped rule. Refresh a repo after the kit improves with `--kit <repo> --force`, then `/onboard` again.
+
+## Check that it works
+
+1. `python3 -m unittest discover -s tests -q` prints OK.
+2. In a new session, the five agent names appear in the agent list.
+3. In a demo repo with `.env` and `.env.example`: `cat .env` is denied, `cat .env.example` is allowed.
+4. Ask Angela to run `echo x > f`, `sed -i`, `python -c`: all blocked.
+5. Ask Dwight to edit a production file: blocked. A test file: allowed.
+6. Without `docs/planning/active-scope.json`, every Darryl edit is blocked.
+7. `git commit --dry-run` prompts even in auto mode.
+8. A banner appears when a turn ends.
+9. Local install: `--local <demo repo>`, open it, accept trust, repeat 3 to 7 there, then `--uninstall --local <demo repo>` leaves it as it was.
 10. End to end: `/quickfix` on a real small task, then `/factory` on a real feature.
 
 ## Maintenance
 
-- Change a guard: edit in `hooks/`, add a test case, run the tests, `python3 install.py`, commit.
-- Change an agent or skill: edit in the repo, `python3 install.py`, try it on a demo repo, commit.
-- `python3 install.py --check` shows drift if something in `~/.claude/` was edited by hand.
-- A newer Claude Code may add or rename fields; the authoritative list is https://code.claude.com/docs/en/sub-agents and /skills and /settings. Unknown frontmatter fields are ignored silently, so re-verify after major upgrades.
+- Change a guard: edit in `hooks/`, add a test, run the tests, reinstall (`--global`, and `--local <repo>` for each local install), commit.
+- Change an agent or skill: edit in the repo, reinstall, try it on a demo repo, commit.
+- `python3 install.py --check` (or `--check --local <repo>`) shows drift when an installed copy was edited by hand.
+- Edit the repo, never the installed copies: they are overwritten on the next install, and the ask rules prompt before any agent touches them.
+- Rollback to any earlier version: `git checkout <rev> && python3 install.py --global`.
+- Claude Code may add or rename fields over time; the authoritative pages are the docs for [sub-agents](https://code.claude.com/docs/en/sub-agents), [skills](https://code.claude.com/docs/en/skills), [settings](https://code.claude.com/docs/en/settings) and [hooks](https://code.claude.com/docs/en/hooks). Unknown frontmatter fields are ignored silently, so re-verify after major upgrades.
+
+---
+
+# FAQ
+
+## Why a script and not a plugin
+
+A plugin would install and uninstall with one command, but a plugin cannot ship permission rules, a global `CLAUDE.md`, or hooks attached to a single agent. Those three are what make the workflow enforced rather than suggested.
+
+The reason behind that limit, as we read it: a plugin is a package of behaviours; settings are the user's policy. Claude Code keeps them apart so that a plugin installed from a marketplace cannot loosen or tighten your permissions silently. That is the right boundary for untrusted plugins. It also means a trusted workflow like this one needs its own way to carry the policy parts, and that is what the installer is for. Everything else it does (copy, receipt, one-command uninstall) mirrors what a plugin would do.
+
+## Contributing
+
+Issues and pull requests are welcome. A change to a guard needs a test in `tests/`, and the full suite must pass before review.
+
+## License
+
+Not chosen yet. Until a `LICENSE` file is added, all rights are reserved.
+
+---
+
+<sub>Character names are an affectionate nod to <i>The Office</i> (US). This project is not affiliated with or endorsed by NBCUniversal or anyone involved with the show. The artwork in <code>assets/</code> consists of original illustrations.</sub>

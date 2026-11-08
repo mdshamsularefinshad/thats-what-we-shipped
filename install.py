@@ -1,55 +1,183 @@
 #!/usr/bin/env python3
-"""Install "That's What We Shipped" into ~/.claude, or remove it again.
+"""Install "That's What We Shipped" globally or into one repository, or remove it.
 
-    python3 install.py              install / update
-    python3 install.py --dry-run    show what would change, touch nothing
-    python3 install.py --check      report drift between repo and ~/.claude
-    python3 install.py --uninstall  remove installed files, restore backups
+    python3 install.py                       interactive: install globally, locally, or remove
+    python3 install.py --global              install / update into ~/.claude
+    python3 install.py --local [REPO]        install / update into REPO/.claude
+                                             (REPO defaults to the folder you are in;
+                                             a subfolder resolves to the git root)
+    python3 install.py --local REPO --private
+                                             settings go to .claude/settings.local.json
 
-    python3 install.py --project <repo> [--force]
+    Add to any target:  --dry-run   show what would change, touch nothing
+                        --check     report drift between repo and target
+                        --uninstall remove installed files, restore backups
+    An action flag without --global/--local acts on the global target.
+
+    python3 install.py --kit REPO [--force]
         copy the optional per-project kit (project/skills, project/hooks,
-        project/rules) into <repo>/.claude/. Existing files are kept unless
+        project/rules) into REPO/.claude/. Existing files are kept unless
         --force. Nothing global changes.
+    python3 install.py --kit REPO --remove
+        delete kit files that are still identical to this repo's copies; a
+        file edited since (by /onboard or by hand) is kept and listed.
+        Never touches factory.json, settings, CLAUDE.md or docs/planning.
 
-Owned files are recorded in ~/.claude/.factory-manifest.json so uninstall
-removes exactly what install created. settings.json and CLAUDE.md are backed
-up once (first install) as *.pre-factory and restored on uninstall.
+Global target: agents, skills, hooks and CLAUDE.md go to ~/.claude; the
+settings fragment is merged into ~/.claude/settings.json.
+
+Local target: the same files go to REPO/.claude; the working rules go to
+REPO/.claude/michael.md, imported by one line appended to REPO/CLAUDE.md;
+hook paths are rewritten from $HOME/.claude to $CLAUDE_PROJECT_DIR/.claude;
+the six ask rules on ~/.claude/* are dropped (Edit(.claude/**) covers them);
+personal imports (lines starting with @) are stripped from the rules.
+
+Each target records what it owns in a .factory-manifest.json next to its
+files, so --check and --uninstall act on exactly that target. settings and
+the global CLAUDE.md are backed up once as *.pre-factory and restored on
+uninstall; files the installer created are removed again. A settings file or
+global CLAUDE.md edited after the install is saved as *.factory-removed
+before the backup replaces it, so nothing the user wrote is lost.
 """
 
+import argparse
 import copy
-import filecmp
+import hashlib
 import json
 import os
 import shutil
 import stat
+import subprocess
 import sys
+from dataclasses import dataclass
 
 REPO = os.path.dirname(os.path.abspath(__file__))
-CLAUDE_HOME = os.path.expanduser("~/.claude")
-MANIFEST = os.path.join(CLAUDE_HOME, ".factory-manifest.json")
-SETTINGS = os.path.join(CLAUDE_HOME, "settings.json")
-SETTINGS_BACKUP = SETTINGS + ".pre-factory"
-CLAUDE_MD = os.path.join(CLAUDE_HOME, "CLAUDE.md")
-CLAUDE_MD_BACKUP = CLAUDE_MD + ".pre-factory"
 FRAGMENT = os.path.join(REPO, "settings.fragment.json")
-
 COPY_DIRS = ("agents", "skills", "hooks")
+IMPORT_LINE = "@.claude/michael.md"
+HOME_PREFIX = "$HOME/.claude"
+LOCAL_PREFIX = "$CLAUDE_PROJECT_DIR/.claude"
+BACKUP_SUFFIX = ".pre-factory"
 
 
-def planned_copies() -> list[tuple[str, str]]:
+@dataclass
+class Target:
+    kind: str  # "global" | "local"
+    claude_dir: str  # ~/.claude or REPO/.claude
+    settings: str  # settings file the fragment is merged into
+    rules_file: str  # where CLAUDE.md from this repo lands
+    claude_md: str | None  # local only: the repo CLAUDE.md that imports rules_file
+    manifest: str
+
+    def describe(self) -> str:
+        return self.claude_dir if self.kind == "global" else os.path.dirname(self.claude_dir)
+
+
+def global_target(home: str | None = None) -> Target:
+    home = home or os.path.expanduser("~/.claude")
+    return Target("global", home, os.path.join(home, "settings.json"), os.path.join(home, "CLAUDE.md"), None,
+                  os.path.join(home, ".factory-manifest.json"))
+
+
+def local_target(repo: str, private: bool = False) -> Target:
+    claude_dir = os.path.join(repo, ".claude")
+    settings = os.path.join(claude_dir, "settings.local.json" if private else "settings.json")
+    return Target("local", claude_dir, settings, os.path.join(claude_dir, "michael.md"), os.path.join(repo, "CLAUDE.md"),
+                  os.path.join(claude_dir, ".factory-manifest.json"))
+
+
+# ---------------------------------------------------------------- repository lookup
+
+def git(root: str, *args: str) -> str | None:
+    """stdout of a git command run in `root`, or None when git fails or is missing."""
+    try:
+        done = subprocess.run(["git", "-C", root, *args], capture_output=True, text=True, check=True)
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return None
+    return done.stdout.strip()
+
+
+def find_repo(path: str) -> str:
+    """Turn what the user typed into the git root to install into.
+
+    Raises ValueError with a one-line, user-facing message when `path` cannot
+    be used. Must hold:
+      - "~" and relative paths are accepted
+      - a subfolder of a repository resolves to that repository's root
+      - a path that does not exist, or is not inside a git repository, raises
+      - the returned path is absolute with symlinks resolved, so the
+        manifest and the edit-scope hook (which uses realpath) agree
+    """
+    folder = os.path.realpath(os.path.expanduser(path))
+    if os.path.isfile(folder):
+        folder = os.path.dirname(folder)  # a dragged file means its folder
+    if not os.path.isdir(folder):
+        raise ValueError(f"not a folder: {folder}")
+    root = git(folder, "rev-parse", "--show-toplevel")
+    if not root:
+        raise ValueError(f"not inside a git repository: {folder} (is git installed, and is this the right folder?)")
+    return os.path.realpath(root)
+
+
+def repo_status(root: str) -> str:
+    branch = git(root, "rev-parse", "--abbrev-ref", "HEAD") or "?"
+    dirty = bool(git(root, "status", "--porcelain"))
+    return f"branch {branch}, {'uncommitted changes' if dirty else 'clean'}"
+
+
+# ---------------------------------------------------------------- what goes where
+
+def planned_copies(target: Target) -> list[tuple[str, str]]:
     """(source, destination) for every file the install owns."""
     pairs = []
     for sub in COPY_DIRS:
         root = os.path.join(REPO, sub)
         for dirpath, _dirs, files in os.walk(root):
-            for name in files:
+            for name in sorted(files):
                 if name.startswith(".") or name.endswith(".pyc"):
                     continue
                 src = os.path.join(dirpath, name)
-                rel = os.path.relpath(src, REPO)
-                pairs.append((src, os.path.join(CLAUDE_HOME, rel)))
-    pairs.append((os.path.join(REPO, "CLAUDE.md"), CLAUDE_MD))
+                pairs.append((src, os.path.join(target.claude_dir, os.path.relpath(src, REPO))))
+    pairs.append((os.path.join(REPO, "CLAUDE.md"), target.rules_file))
     return pairs
+
+
+def render(src: str, target: Target) -> str:
+    """File content as it should land in `target`. Global copies are verbatim."""
+    with open(src, encoding="utf-8") as fh:
+        text = fh.read()
+    if target.kind == "global":
+        return text
+    rel = os.path.relpath(src, REPO)
+    if rel.startswith("agents" + os.sep):
+        return text.replace(HOME_PREFIX, LOCAL_PREFIX)
+    if rel == "CLAUDE.md":
+        return "".join(line for line in text.splitlines(True) if not line.startswith("@")).lstrip("\n")
+    return text
+
+
+def fragment_for(target: Target) -> dict:
+    fragment = read_json(FRAGMENT)
+    if target.kind == "global":
+        return fragment
+    fragment = json.loads(json.dumps(fragment).replace(HOME_PREFIX, LOCAL_PREFIX))
+    ask = fragment.get("permissions", {}).get("ask")
+    if ask:
+        fragment["permissions"]["ask"] = [rule for rule in ask if not rule.startswith("Edit(~/.claude/")]
+    return fragment
+
+
+def read_text(path: str) -> str:
+    with open(path, encoding="utf-8") as fh:
+        return fh.read()
+
+
+def digest(path: str) -> str | None:
+    """Content fingerprint, so uninstall can tell whether a file changed after install."""
+    if not os.path.exists(path):
+        return None
+    with open(path, "rb") as fh:
+        return hashlib.sha256(fh.read()).hexdigest()
 
 
 def read_json(path: str) -> dict:
@@ -60,6 +188,7 @@ def read_json(path: str) -> dict:
 
 
 def write_json(path: str, data: dict) -> None:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(data, fh, indent=2)
         fh.write("\n")
@@ -94,86 +223,165 @@ def merge_settings(existing: dict, fragment: dict) -> dict:
     return result
 
 
-def install(dry_run: bool) -> None:
-    pairs = planned_copies()
-    print(f"{'Would copy' if dry_run else 'Copying'} {len(pairs)} files into {CLAUDE_HOME}")
+def import_state(target: Target) -> str:
+    """'same' when REPO/CLAUDE.md already imports the rules, 'new' when the file is missing, else 'update'."""
+    if not os.path.exists(target.claude_md):
+        return "new"
+    return "same" if IMPORT_LINE in read_text(target.claude_md).splitlines() else "update"
+
+
+# ---------------------------------------------------------------- actions
+
+def install(target: Target, dry_run: bool) -> None:
+    pairs = planned_copies(target)
+    print(f"{'Would copy' if dry_run else 'Copying'} {len(pairs)} files into {target.claude_dir}")
     for src, dst in pairs:
-        state = "new" if not os.path.exists(dst) else ("same" if filecmp.cmp(src, dst, shallow=False) else "update")
-        print(f"  [{state:6}] {os.path.relpath(dst, CLAUDE_HOME)}")
+        content = render(src, target)
+        state = "new" if not os.path.exists(dst) else ("same" if read_text(dst) == content else "update")
+        print(f"  [{state:6}] {os.path.relpath(dst, target.claude_dir)}")
         if dry_run:
             continue
-        if dst == CLAUDE_MD and os.path.exists(CLAUDE_MD) and not os.path.exists(CLAUDE_MD_BACKUP):
-            shutil.copy2(CLAUDE_MD, CLAUDE_MD_BACKUP)
+        if target.kind == "global" and dst == target.rules_file and os.path.exists(dst) \
+                and not os.path.exists(dst + BACKUP_SUFFIX):
+            shutil.copy2(dst, dst + BACKUP_SUFFIX)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
-        shutil.copy2(src, dst)
-        if dst.startswith(os.path.join(CLAUDE_HOME, "hooks")):
+        with open(dst, "w", encoding="utf-8") as fh:
+            fh.write(content)
+        if dst.startswith(os.path.join(target.claude_dir, "hooks")):
             os.chmod(dst, os.stat(dst).st_mode | stat.S_IXUSR)
 
-    existing = read_json(SETTINGS)
-    fragment = read_json(FRAGMENT)
-    merged = merge_settings(existing, fragment)
+    previous = read_json(target.manifest)
+    claude_md_created = previous.get("claude_md_created", False)
+    if target.kind == "local":
+        state = import_state(target)
+        print(f"  [{state:6}] {os.path.relpath(target.claude_md, os.path.dirname(target.claude_dir))}  ({IMPORT_LINE})")
+        if not dry_run and state != "same":
+            claude_md_created = claude_md_created or state == "new"
+            text = read_text(target.claude_md) if state == "update" else ""
+            with open(target.claude_md, "w", encoding="utf-8") as fh:
+                fh.write((text.rstrip("\n") + "\n\n" if text else "") + IMPORT_LINE + "\n")
+
+    existing = read_json(target.settings)
+    merged = merge_settings(existing, fragment_for(target))
     changed = merged != existing
-    print(f"settings.json: {'would change' if changed else 'unchanged'}"
+    print(f"{os.path.basename(target.settings)}: {('would change' if dry_run else 'updated') if changed else 'unchanged'}"
           f" (model → {merged.get('model')!r}, deny rules: {len(merged.get('permissions', {}).get('deny', []))},"
           f" ask rules: {len(merged.get('permissions', {}).get('ask', []))})")
-    if not dry_run:
-        if os.path.exists(SETTINGS) and not os.path.exists(SETTINGS_BACKUP):
-            shutil.copy2(SETTINGS, SETTINGS_BACKUP)
-            print(f"  backed up settings.json → {os.path.basename(SETTINGS_BACKUP)}")
-        if changed:
-            write_json(SETTINGS, merged)
-        write_json(MANIFEST, {
-            "repo": REPO,
-            "files": sorted(dst for _src, dst in pairs),
-            "settings_backup": SETTINGS_BACKUP if os.path.exists(SETTINGS_BACKUP) else None,
-            "claude_md_backup": CLAUDE_MD_BACKUP if os.path.exists(CLAUDE_MD_BACKUP) else None,
-        })
-        print(f"manifest written: {MANIFEST}")
-    print("Done." if not dry_run else "Dry run only; nothing changed.")
+    if dry_run:
+        print("Dry run only; nothing changed.")
+        return
+
+    settings_created = previous.get("settings_created", not os.path.exists(target.settings))
+    backup = target.settings + BACKUP_SUFFIX
+    if os.path.exists(target.settings) and not settings_created and not os.path.exists(backup):
+        shutil.copy2(target.settings, backup)
+        print(f"  backed up {os.path.basename(target.settings)} → {os.path.basename(backup)}")
+    if changed:
+        write_json(target.settings, merged)
+    rules_backup = target.rules_file + BACKUP_SUFFIX
+    write_json(target.manifest, {
+        "repo": REPO,
+        "kind": target.kind,
+        "files": sorted(dst for _src, dst in pairs),
+        "settings": target.settings,
+        "settings_created": settings_created,
+        "settings_backup": backup if os.path.exists(backup) else None,
+        "claude_md": target.claude_md,
+        "claude_md_created": claude_md_created,
+        "claude_md_backup": rules_backup if target.kind == "global" and os.path.exists(rules_backup) else None,
+        "settings_digest": digest(target.settings),
+        "rules_digest": digest(target.rules_file),
+    })
+    print(f"manifest written: {target.manifest}")
+    if target.kind == "local":
+        print(f"Local install done. Open {target.describe()} with claude and accept the trust dialog once;"
+              " project agent hooks only run after that.")
+        if target.settings.endswith("settings.local.json"):
+            print("Reminder: this installer does not touch .gitignore. settings.local.json and the other files"
+                  " under .claude/ are in your tree; ignore .claude/ yourself if they must stay private.")
+    else:
+        print("Done.")
 
 
-def check() -> int:
+def check(target: Target) -> int:
     drift = 0
-    for src, dst in planned_copies():
+    for src, dst in planned_copies(target):
         if not os.path.exists(dst):
-            print(f"  missing : {os.path.relpath(dst, CLAUDE_HOME)}")
+            print(f"  missing : {os.path.relpath(dst, target.claude_dir)}")
             drift += 1
-        elif not filecmp.cmp(src, dst, shallow=False):
-            print(f"  differs : {os.path.relpath(dst, CLAUDE_HOME)}")
+        elif read_text(dst) != render(src, target):
+            print(f"  differs : {os.path.relpath(dst, target.claude_dir)}")
             drift += 1
-    merged = merge_settings(read_json(SETTINGS), read_json(FRAGMENT))
-    if merged != read_json(SETTINGS):
-        print("  settings.json lacks part of settings.fragment.json")
+    if target.kind == "local" and import_state(target) != "same":
+        print(f"  {target.claude_md} does not import {IMPORT_LINE}")
         drift += 1
-    print("No drift." if drift == 0 else f"{drift} item(s) drifted; run install.py to resync.")
+    if merge_settings(read_json(target.settings), fragment_for(target)) != read_json(target.settings):
+        print(f"  {os.path.basename(target.settings)} lacks part of settings.fragment.json")
+        drift += 1
+    print("No drift." if drift == 0 else f"{drift} item(s) drifted; run install.py again to resync.")
     return 0 if drift == 0 else 1
 
 
-def uninstall() -> None:
-    manifest = read_json(MANIFEST)
+def keep_edits(path: str, installed_digest: str | None) -> None:
+    """Before a file is restored or removed: if it changed after install, keep a copy."""
+    if installed_digest and os.path.exists(path) and digest(path) != installed_digest:
+        shutil.copy2(path, path + ".factory-removed")
+        print(f"  {os.path.basename(path)} changed after install; your version is kept as"
+              f" {os.path.basename(path)}.factory-removed")
+
+
+def uninstall(target: Target) -> None:
+    manifest = read_json(target.manifest)
     if not manifest:
-        print("No manifest found; nothing to uninstall.")
+        print(f"No manifest at {target.manifest}; nothing to uninstall.")
         return
     for path in manifest.get("files", []):
         if os.path.exists(path):
             os.remove(path)
-            print(f"  removed {os.path.relpath(path, CLAUDE_HOME)}")
+            print(f"  removed {os.path.relpath(path, target.claude_dir)}")
     for sub in COPY_DIRS:
-        for dirpath, dirs, files in os.walk(os.path.join(CLAUDE_HOME, sub), topdown=False):
-            if not dirs and not files:
+        for dirpath, _dirs, _files in os.walk(os.path.join(target.claude_dir, sub), topdown=False):
+            if not os.listdir(dirpath):  # re-check: the walk's lists predate the removals above
                 os.rmdir(dirpath)
-    for backup, target in ((manifest.get("settings_backup"), SETTINGS), (manifest.get("claude_md_backup"), CLAUDE_MD)):
-        if backup and os.path.exists(backup):
-            shutil.move(backup, target)
-            print(f"  restored {os.path.basename(target)} from backup")
-    os.remove(MANIFEST)
+
+    settings = manifest.get("settings", target.settings)
+    backup = manifest.get("settings_backup")
+    keep_edits(settings, manifest.get("settings_digest"))
+    if backup and os.path.exists(backup):
+        shutil.move(backup, settings)
+        print(f"  restored {os.path.basename(settings)} from backup")
+    elif manifest.get("settings_created") and os.path.exists(settings):
+        os.remove(settings)
+        print(f"  removed {os.path.basename(settings)} (created by install)")
+
+    if target.kind == "global":
+        rules_backup = manifest.get("claude_md_backup")
+        if rules_backup and os.path.exists(rules_backup):
+            keep_edits(target.rules_file, manifest.get("rules_digest"))
+            shutil.move(rules_backup, target.rules_file)
+            print("  restored CLAUDE.md from backup")
+    else:
+        claude_md = manifest.get("claude_md", target.claude_md)
+        if os.path.exists(claude_md):
+            lines = [line for line in read_text(claude_md).splitlines(True) if line.rstrip("\n") != IMPORT_LINE]
+            text = "".join(lines).rstrip("\n") + "\n" if "".join(lines).strip() else ""
+            if manifest.get("claude_md_created") and not text:
+                os.remove(claude_md)
+                print("  removed CLAUDE.md (created by install)")
+            else:
+                with open(claude_md, "w", encoding="utf-8") as fh:
+                    fh.write(text)
+                print(f"  removed {IMPORT_LINE} from CLAUDE.md")
+    os.remove(target.manifest)
+    if target.kind == "local" and not os.listdir(target.claude_dir):
+        os.rmdir(target.claude_dir)
     print("Uninstalled.")
 
 
 PROJECT_KIT = (("project/skills", "skills"), ("project/hooks", "hooks"), ("project/rules", "rules"))
 
 
-def install_project(project: str, force: bool) -> None:
+def install_kit(project: str, force: bool) -> None:
     project = os.path.abspath(os.path.expanduser(project))
     if not os.path.isdir(project):
         print(f"not a directory: {project}")
@@ -183,14 +391,14 @@ def install_project(project: str, force: bool) -> None:
     for src_name, dst_name in PROJECT_KIT:
         src_root = os.path.join(REPO, src_name)
         for dirpath, _dirs, files in os.walk(src_root):
-            for name in files:
+            for name in sorted(files):
                 if name.startswith(".") or name.endswith(".pyc"):
                     continue
                 src = os.path.join(dirpath, name)
                 rel = os.path.relpath(src, src_root)
                 dst = os.path.join(target_root, dst_name, rel)
                 if os.path.exists(dst) and not force:
-                    state = "same" if filecmp.cmp(src, dst, shallow=False) else "kept (differs; --force to overwrite)"
+                    state = "same" if read_text(src) == read_text(dst) else "kept (differs; --force to overwrite)"
                     kept += 1
                 else:
                     os.makedirs(os.path.dirname(dst), exist_ok=True)
@@ -203,21 +411,154 @@ def install_project(project: str, force: bool) -> None:
     print(f"Project kit → {target_root}: {copied} copied, {kept} already present.")
 
 
+def remove_kit(project: str) -> None:
+    """Delete kit files still identical to this repo's copies; keep and list edited ones."""
+    project = os.path.abspath(os.path.expanduser(project))
+    target_root = os.path.join(project, ".claude")
+    removed = kept = 0
+    for src_name, dst_name in PROJECT_KIT:
+        src_root = os.path.join(REPO, src_name)
+        for dirpath, _dirs, files in os.walk(src_root):
+            for name in sorted(files):
+                if name.startswith(".") or name.endswith(".pyc"):
+                    continue
+                src = os.path.join(dirpath, name)
+                rel = os.path.relpath(src, src_root)
+                dst = os.path.join(target_root, dst_name, rel)
+                if not os.path.exists(dst):
+                    continue
+                if read_text(src) == read_text(dst):
+                    os.remove(dst)
+                    removed += 1
+                    print(f"  [removed] .claude/{dst_name}/{rel}")
+                else:
+                    kept += 1
+                    print(f"  [kept   ] .claude/{dst_name}/{rel}  (edited since it was copied)")
+        for dirpath, _dirs, _files in os.walk(os.path.join(target_root, dst_name), topdown=False):
+            if not os.listdir(dirpath):
+                os.rmdir(dirpath)
+    print(f"Project kit ← {target_root}: {removed} removed, {kept} kept.")
+    print("Not touched: .claude/factory.json, .claude/settings.json, CLAUDE.md, docs/planning/."
+          " /onboard wrote those with your approval; they are yours to keep or delete.")
+
+
+# ---------------------------------------------------------------- command line
+
+def ask(prompt: str, default: str) -> str:
+    answer = input(prompt).strip()
+    return answer or default
+
+
+def confirm(prompt: str) -> None:
+    if ask(prompt, "n").lower() != "y":
+        print("Nothing changed.")
+        sys.exit(0)
+
+
+def ask_repo() -> str:
+    print("\nWhich repository?")
+    print("  Press Enter to use the current folder, or paste a path.")
+    print("  Tip: in another terminal, cd into the repo and run `pwd`, or drag the folder")
+    print("  from Finder into this window to paste its path.")
+    while True:
+        try:
+            return find_repo(ask(f"Path [{os.getcwd()}]: ", os.getcwd()))
+        except ValueError as err:
+            print(f"  {err}")
+
+
+def settings_undo(manifest: dict) -> str:
+    name = os.path.basename(manifest.get("settings", "settings.json"))
+    if manifest.get("settings_backup"):
+        return f"restores {name} from its pre-install backup (edits made since are kept as {name}.factory-removed)"
+    if manifest.get("settings_created"):
+        return f"removes {name}, which the install created"
+    return f"leaves {name} as it is"
+
+
+def dialogue(home: str | None = None) -> tuple[str, Target]:
+    """Interactive entry point: returns ("install" | "uninstall", target) after the user confirms."""
+    print("What do you want to do?")
+    print("  1) install globally   — ~/.claude, every repo on this machine")
+    print("  2) install locally    — one repository only")
+    print("  3) remove             — undo an earlier install")
+    choice = ask("Choice [1]: ", "1")
+
+    if choice == "3":
+        print("\nRemove which install?")
+        print("  1) global (~/.claude)")
+        print("  2) local (one repository)")
+        target = global_target(home) if ask("Choice [1]: ", "1") != "2" else local_target(ask_repo())
+        manifest = read_json(target.manifest)
+        if not manifest:
+            print(f"No factory install found at {target.describe()}. Nothing changed.")
+            sys.exit(0)
+        print(f"\nThis removes {len(manifest.get('files', []))} files under {target.claude_dir},")
+        print(f"  {settings_undo(manifest)},")
+        if target.kind == "local":
+            print(f"  and drops the line {IMPORT_LINE} from {manifest.get('claude_md')}.")
+        else:
+            print("  and restores CLAUDE.md from its pre-install backup." if manifest.get("claude_md_backup")
+                  else "  and leaves CLAUDE.md in place (there was none before the install).")
+        print("Files you added yourself are not touched.")
+        confirm("Remove? [y/N]: ")
+        return "uninstall", target
+
+    if choice != "2":
+        return "install", global_target(home)
+    root = ask_repo()
+    print(f"\nFound git repository: {root}   ({repo_status(root)})")
+    print("Settings: 1) shared (.claude/settings.json)  2) private (.claude/settings.local.json)")
+    private = ask("Choice [1]: ", "1") == "2"
+    confirm("Install here? [y/N]: ")
+    return "install", local_target(root, private)
+
+
 def main() -> None:
-    argv = sys.argv[1:]
-    if argv[:1] == ["--project"] and len(argv) in (2, 3) and (len(argv) == 2 or argv[2] == "--force"):
-        install_project(argv[1], force=len(argv) == 3)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
+                                     usage=argparse.SUPPRESS)
+    parser.add_argument("--global", dest="global_", action="store_true")
+    parser.add_argument("--local", nargs="?", const=".", metavar="REPO")
+    parser.add_argument("--private", action="store_true")
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--uninstall", action="store_true")
+    parser.add_argument("--kit", metavar="REPO")
+    parser.add_argument("--force", action="store_true")
+    parser.add_argument("--remove", action="store_true", help="with --kit: remove unchanged kit files")
+    args = parser.parse_args()
+
+    if args.remove and not args.kit:
+        parser.error("--remove goes with --kit; use --uninstall to remove the factory itself")
+    if args.kit:
+        remove_kit(args.kit) if args.remove else install_kit(args.kit, args.force)
         return
-    args = set(argv)
-    if args - {"--dry-run", "--check", "--uninstall"} or len(args) > 1:
-        print(__doc__)
+    if args.global_ and args.local is not None:
+        parser.error("choose --global or --local, not both")
+    if sum((args.dry_run, args.check, args.uninstall)) > 1:
+        parser.error("choose one of --dry-run, --check, --uninstall")
+
+    action = "uninstall" if args.uninstall else "check" if args.check else "install"
+    try:
+        if args.local is not None:
+            target = local_target(find_repo(args.local), args.private)
+        elif args.global_ or args.dry_run or args.check or args.uninstall:
+            target = global_target()
+        else:
+            action, target = dialogue()
+    except ValueError as err:
+        print(err)
         sys.exit(2)
-    if "--uninstall" in args:
-        uninstall()
-    elif "--check" in args:
-        sys.exit(check())
+    except (EOFError, KeyboardInterrupt):
+        print("\nNothing changed.")
+        sys.exit(0)
+
+    if action == "uninstall":
+        uninstall(target)
+    elif action == "check":
+        sys.exit(check(target))
     else:
-        install(dry_run="--dry-run" in args)
+        install(target, dry_run=args.dry_run)
 
 
 if __name__ == "__main__":

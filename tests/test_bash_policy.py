@@ -7,14 +7,16 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 
 HOOK = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks", "bash_policy.py")
 
 
-def run(command: str) -> subprocess.CompletedProcess:
-    payload = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "cwd": "/tmp", "tool_input": {"command": command}}
-    return subprocess.run([sys.executable, "-I", HOOK], input=json.dumps(payload), capture_output=True, text=True)
+def run(command: str, project: str = "/tmp") -> subprocess.CompletedProcess:
+    payload = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "cwd": project, "tool_input": {"command": command}}
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=project)
+    return subprocess.run([sys.executable, "-I", HOOK], input=json.dumps(payload), capture_output=True, text=True, env=env)
 
 
 def decision(res: subprocess.CompletedProcess) -> str:
@@ -62,11 +64,31 @@ class ConsequentialCommands(unittest.TestCase):
         "kubectl apply -f k8s/", "kubectl delete pod x", "terraform apply", "terraform destroy",
         "ssh user@host", "scp a user@host:b", "rsync -av a/ host:b/", "gcloud run deploy svc --image x",
         "gh pr create --fill", "gh pr merge 12", "gh release create v1", "ls && git push",
+        # other stacks' migrations and seeds
+        "php artisan migrate", "php artisan migrate:fresh --seed", "./artisan db:wipe", "vendor/bin/sail artisan migrate:rollback",
+        "python manage.py migrate", "python3 ./manage.py flush --no-input", "./manage.py loaddata fixtures.json",
+        "bin/rails db:migrate", "rails db:drop", "rake db:reset", "bundle exec rails db:migrate", "bundle exec rake db:drop",
+        "npx prisma migrate deploy", "prisma migrate reset", "npx --yes prisma db push", "pnpm exec prisma migrate dev",
+        "npx knex migrate:latest", "npx sequelize-cli db:migrate", "npx typeorm migration:run", "typeorm schema:drop",
+        "poetry run alembic upgrade head", "uv run alembic downgrade -1", "pipenv run python manage.py migrate",
+        "dotnet ef database update", "flyway migrate", "liquibase update", "diesel migration run", "sqlx database reset",
+        "goose up",
+        # infrastructure and deploys
+        "helm upgrade --install app ./chart", "pulumi up", "cdk deploy", "sam deploy --guided", "serverless deploy",
+        "vercel", "vercel --prod", "vercel deploy", "fly deploy", "netlify deploy --prod", "ansible-playbook site.yml",
+        "cd app && npx prisma migrate reset",
     ]
     NONE = [
         "git status", "git diff", "git log --oneline", "rtk git status", "git commit --help | head -1" if False else "git show HEAD",
         "alembic heads", ".venv/bin/alembic current", "docker ps", "docker compose ps", "kubectl get pods",
         "terraform plan", "gh pr view 12", "gh pr list", "echo git push", "cat notes/git-push-guide.md",
+        # read-only or test forms of the same tools
+        "php artisan migrate:status", "php artisan test", "php artisan route:list", "python manage.py test",
+        "python manage.py showmigrations", "python manage.py makemigrations", "rails db:migrate:status",
+        "npx prisma generate", "npx prisma migrate status", "npx knex migrate:status", "dotnet ef migrations list",
+        "flyway info", "liquibase status", "helm list", "pulumi preview", "cdk diff", "vercel ls", "fly status",
+        "bundle exec rspec", "bundle exec rails db:migrate:status", "poetry run pytest -q", "uv run ruff check .",
+        "npx typeorm migration:show",
     ]
 
     def test_ask(self):
@@ -79,6 +101,40 @@ class ConsequentialCommands(unittest.TestCase):
         for cmd in self.NONE:
             with self.subTest(cmd=cmd):
                 self.assertEqual(decision(run(cmd)), "none", cmd)
+
+
+class ProjectAskCommands(unittest.TestCase):
+    """A project lists its own consequential commands in .claude/factory.json → askCommands."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.project = self.tmp.name
+        os.makedirs(os.path.join(self.project, ".claude"))
+        with open(os.path.join(self.project, ".claude", "factory.json"), "w") as fh:
+            json.dump({"askCommands": ["make deploy", "bundle exec cap production", "php artisan queue:restart"]}, fh)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_listed_prefixes_ask(self):
+        for cmd in ("make deploy", "make deploy ENV=prod", "rtk make deploy", "bundle exec cap production deploy",
+                    "php artisan queue:restart", "ls && make deploy"):
+            with self.subTest(cmd=cmd):
+                res = run(cmd, self.project)
+                self.assertEqual(decision(res), "ask", f"{cmd!r}: {res.stdout} {res.stderr}")
+                self.assertIn("askCommands", res.stdout)
+
+    def test_other_commands_unaffected(self):
+        for cmd in ("make test", "make deployment-docs", "bundle exec rspec", "php artisan queue:work"):
+            with self.subTest(cmd=cmd):
+                self.assertEqual(decision(run(cmd, self.project)), "none", cmd)
+
+    def test_missing_or_broken_config_is_ignored(self):
+        self.assertEqual(decision(run("make deploy", "/tmp")), "none")
+        with open(os.path.join(self.project, ".claude", "factory.json"), "w") as fh:
+            fh.write("{not json")
+        self.assertEqual(decision(run("make deploy", self.project)), "none")
+        self.assertEqual(decision(run("git push", self.project)), "ask")
 
 
 class Robustness(unittest.TestCase):

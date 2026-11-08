@@ -12,14 +12,22 @@ What it does
   deny : any command that names a secret file or folder (.env*, key files,
          cloud credentials, ~/.ssh, ...), templates (*.example, *.sample,
          *.template) excepted.
-  ask  : consequential commands (git commit/push/merge/rebase/reset/tag,
-         alembic upgrade/downgrade/stamp, docker push / compose up, kubectl
-         apply/delete, terraform apply/destroy, ssh/scp/rsync, gcloud deploy,
-         gh pr create/merge, gh release) → the user is prompted even in auto
-         mode; in a headless run they are denied.
+  ask  : consequential commands → the user is prompted even in auto mode; in
+         a headless run they are denied. Built in:
+           - git commit/push/merge/rebase/reset/tag, gh pr create/merge, gh release
+           - database migrations and seeds: alembic, Laravel artisan, Django
+             manage.py, Rails/rake, Prisma, Knex, Sequelize, TypeORM, Flyway,
+             Liquibase, dotnet ef, Diesel, sqlx, goose
+           - containers and infrastructure: docker push / compose up, kubectl
+             apply/delete, helm install/upgrade/uninstall, terraform
+             apply/destroy, pulumi up/destroy, cdk, sam, serverless
+           - deploys: gcloud deploy, vercel, fly, netlify, eb; ssh/scp/rsync,
+             ansible-playbook
+         Projects add their own with `askCommands` in .claude/factory.json: a
+         list of command prefixes, matched after wrappers are removed.
   else : no opinion (exit 0, nothing printed).
 
-Wired in ~/.claude/settings.json by install.py (settings.fragment.json).
+Wired in the settings file by install.py (settings.fragment.json).
 """
 
 import json
@@ -37,20 +45,66 @@ TEMPLATE_SUFFIX = re.compile(r"\.(example|sample|template)$", re.I)
 SECRET_DIRS = ("/.ssh/", "/.aws/", "/.config/gcloud/", "/.kube/", "/secrets/")
 SECRET_FILES = ("/.docker/config.json",)
 
+ARTISAN = {"migrate", "migrate:fresh", "migrate:refresh", "migrate:reset", "migrate:rollback", "db:seed", "db:wipe"}
+DJANGO = {"migrate", "flush", "loaddata", "sqlflush"}
+RAILS = {"db:migrate", "db:rollback", "db:drop", "db:reset", "db:seed", "db:setup", "db:create",
+         "db:schema:load", "db:structure:load", "db:migrate:reset", "db:migrate:redo"}
+SEQUELIZE = {"db:migrate", "db:migrate:undo", "db:migrate:undo:all", "db:seed", "db:seed:all", "db:drop", "db:create"}
+
+# (command prefix, subcommands that need a prompt). The first word is matched by basename,
+# so ./artisan, bin/rails and .venv/bin/alembic all count.
 CONSEQUENTIAL = [
     (("git",), {"commit", "push", "merge", "rebase", "reset", "tag"}),
+    (("gh", "pr"), {"create", "merge"}),
+    (("gh",), {"release"}),
+    # database migrations and seeds
     (("alembic",), {"upgrade", "downgrade", "stamp"}),
+    (("artisan",), ARTISAN),
+    (("php", "artisan"), ARTISAN),
+    (("sail", "artisan"), ARTISAN),
+    (("manage.py",), DJANGO),
+    (("rails",), RAILS),
+    (("rake",), RAILS),
+    (("prisma", "migrate"), {"deploy", "reset", "dev"}),
+    (("prisma", "db"), {"push", "seed", "execute"}),
+    (("knex",), {"migrate:latest", "migrate:rollback", "migrate:up", "migrate:down", "seed:run"}),
+    (("sequelize",), SEQUELIZE),
+    (("sequelize-cli",), SEQUELIZE),
+    (("typeorm",), {"migration:run", "migration:revert", "schema:drop", "schema:sync"}),
+    (("flyway",), {"migrate", "clean", "undo", "repair"}),
+    (("liquibase",), {"update", "rollback", "drop-all", "dropAll"}),
+    (("dotnet", "ef", "database"), {"update", "drop"}),
+    (("diesel", "migration"), {"run", "revert", "redo"}),
+    (("diesel", "database"), {"reset", "setup"}),
+    (("sqlx", "migrate"), {"run", "revert"}),
+    (("sqlx", "database"), {"drop", "reset"}),
+    (("goose",), {"up", "down", "reset", "redo"}),
+    # containers and infrastructure
     (("docker",), {"push"}),
     (("docker", "compose"), {"up"}),
     (("docker-compose",), {"up"}),
     (("kubectl",), {"apply", "delete"}),
+    (("helm",), {"install", "upgrade", "uninstall", "delete", "rollback"}),
     (("terraform",), {"apply", "destroy"}),
-    (("gh", "pr"), {"create", "merge"}),
-    (("gh",), {"release"}),
+    (("pulumi",), {"up", "destroy"}),
+    (("cdk",), {"deploy", "destroy"}),
+    (("sam",), {"deploy", "delete"}),
+    (("serverless",), {"deploy", "remove"}),
+    (("sls",), {"deploy", "remove"}),
+    # deploys
+    (("vercel",), {"deploy", "--prod", "--production"}),
+    (("fly",), {"deploy"}),
+    (("flyctl",), {"deploy"}),
+    (("netlify",), {"deploy"}),
+    (("eb",), {"deploy"}),
 ]
-ALWAYS_ASK = {"ssh", "scp", "rsync"}
+ALWAYS_ASK = {"ssh", "scp", "rsync", "ansible-playbook"}
+# `npx prisma ...`, `bundle exec rails ...`, `poetry run alembic ...` → judge the tool they start
+RUNNER_WRAPPERS = {"npx", "pnpx", "bunx", "pnpm", "yarn", "bun", "bundle", "poetry", "uv", "pipenv", "pdm"}
+RUNNER_FLAGS = {"--yes", "-y", "--no", "--no-install", "exec", "dlx", "x", "run"}
 
 
+# Split a command into shell words, keeping && || | ; as separate tokens.
 def tokens_of(command: str) -> list[str]:
     try:
         lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
@@ -60,6 +114,7 @@ def tokens_of(command: str) -> list[str]:
         return command.split()
 
 
+# Cut the word list at && || | ; so each small command is judged on its own.
 def segments(command: str) -> list[list[str]]:
     out: list[list[str]] = [[]]
     for tok in tokens_of(command.replace("\n", " ; ")):
@@ -70,17 +125,26 @@ def segments(command: str) -> list[list[str]]:
     return [s for s in out if s]
 
 
+# rtk <cmd> / rtk proxy <cmd> → <cmd>; rtk read <file> → cat <file>; npx <tool> → <tool>.
 def unwrap(seg: list[str]) -> list[str]:
-    """rtk <cmd> / rtk proxy <cmd> → <cmd>; rtk read <file> → cat <file>."""
     if seg and seg[0] == "rtk":
         if len(seg) > 1 and seg[1] == "proxy":
-            return seg[2:]
-        if len(seg) > 1 and seg[1] == "read":
-            return ["cat"] + seg[2:]
-        return seg[1:]
+            seg = seg[2:]
+        elif len(seg) > 1 and seg[1] == "read":
+            seg = ["cat"] + seg[2:]
+        else:
+            seg = seg[1:]
+    if seg and os.path.basename(seg[0]) in RUNNER_WRAPPERS:
+        rest = seg[1:]
+        while rest and rest[0] in RUNNER_FLAGS:
+            rest = rest[1:]
+        target = os.path.basename(rest[0]) if rest else ""
+        if target in {p[0] for p, _subs in CONSEQUENTIAL} or re.fullmatch(r"python(3(\.\d+)?)?", target):
+            seg = rest
     return seg
 
 
+# True when a word is a secret file or folder (templates *.example etc. excepted).
 def names_secret(token: str) -> bool:
     path = os.path.expanduser(token.strip("'\""))
     if not path or path.startswith("-"):
@@ -94,12 +158,17 @@ def names_secret(token: str) -> bool:
     return any(d in full + "/" for d in SECRET_DIRS) or any(full.endswith(f) for f in SECRET_FILES)
 
 
+# True when the command is on the built-in list of commands that need a prompt.
 def is_consequential(seg: list[str]) -> bool:
     if not seg:
         return False
     name = os.path.basename(seg[0])
     if name in ALWAYS_ASK:
         return True
+    if name == "vercel" and len(seg) == 1:
+        return True  # bare `vercel` deploys
+    if re.fullmatch(r"python(3(\.\d+)?)?", name) and len(seg) > 1 and os.path.basename(seg[1]) == "manage.py":
+        return len(seg) > 2 and seg[2] in DJANGO
     for prefix, subs in CONSEQUENTIAL:
         if name == prefix[0] and seg[1:len(prefix)] == list(prefix[1:]):
             rest = seg[len(prefix):]
@@ -110,6 +179,37 @@ def is_consequential(seg: list[str]) -> bool:
     return False
 
 
+# Command prefixes the project itself marked as consequential (.claude/factory.json → askCommands).
+def project_ask_prefixes(payload: dict) -> list[str]:
+    project = os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or os.getcwd()
+    try:
+        with open(os.path.join(project, ".claude", "factory.json"), encoding="utf-8") as fh:
+            cfg = json.load(fh)
+    except (OSError, ValueError):
+        return []
+    items = cfg.get("askCommands", []) if isinstance(cfg, dict) else []
+    return [" ".join(c.split()) for c in items if isinstance(c, str) and c.strip()]
+
+
+# True when the command starts with one of the project's askCommands entries.
+def matches_project(seg: list[str], prefixes: list[str]) -> bool:
+    joined = " ".join(seg)
+    return any(joined == p or joined.startswith(p + " ") for p in prefixes)
+
+
+# Print the "ask" decision for Claude Code and stop.
+def ask(seg: list[str], why: str) -> None:
+    print(json.dumps({
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "ask",
+            "permissionDecisionReason": f"{why}: {' '.join(seg[:3])}",
+        }
+    }))
+    sys.exit(0)
+
+
+# Entry point: deny secrets, ask for consequential commands, otherwise stay silent.
 def main() -> None:
     try:
         payload = json.load(sys.stdin)
@@ -121,6 +221,7 @@ def main() -> None:
     if not isinstance(command, str) or not command.strip():
         sys.exit(0)
 
+    project_prefixes = project_ask_prefixes(payload)
     for raw in segments(command):
         seg = unwrap(raw)
         for tok in seg:
@@ -128,14 +229,9 @@ def main() -> None:
                 sys.stderr.write(f"bash_policy: blocked, `{tok}` is a secret file or folder (templates *.example/*.sample/*.template are allowed)\n")
                 sys.exit(2)
         if is_consequential(seg):
-            print(json.dumps({
-                "hookSpecificOutput": {
-                    "hookEventName": "PreToolUse",
-                    "permissionDecision": "ask",
-                    "permissionDecisionReason": f"consequential command needs explicit approval: {' '.join(seg[:3])}",
-                }
-            }))
-            sys.exit(0)
+            ask(seg, "consequential command needs explicit approval")
+        if matches_project(seg, project_prefixes):
+            ask(seg, "listed in .claude/factory.json askCommands, needs explicit approval")
     sys.exit(0)
 
 
