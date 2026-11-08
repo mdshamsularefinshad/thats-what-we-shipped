@@ -38,10 +38,11 @@ Send **Jim** (`jim-architect`) the answers and ask for: 2–3 architecture optio
 
 Write and show:
 - `docs/planning/specs/YYYY-MM-DD-project-brief.md`: product, users, prototype/production, chosen stack and why, architecture, data, auth, deployment, quality bar, out of scope, open questions, edge-case matrix.
-- `CLAUDE.md`, `.claude/settings.json`, `.claude/factory.json` from the onboard templates, filled for the chosen stack (`${CLAUDE_SKILL_DIR}/../onboard/templates/`).
-- `docs/planning/plans/YYYY-MM-DD-scaffold.md`: the walking skeleton as factory tasks (repo layout, tooling, one end-to-end slice, tests, run instructions), with `Authorized implementation checks` and the `Approvals` table. `approved_paths` for the scaffold may be broad globs (`src/**`, `tests/**`) and must be listed explicitly.
+- Tooling, per area of the chosen stack, from `${CLAUDE_SKILL_DIR}/../onboard/templates/tooling.md`: linter, formatter, type checker, test runner, each with the install command, the config it needs, and the hook that pairs with it. Ask per tool: install now / later / no. The user runs every install; a hook is proposed only for a tool the user installs.
+- `CLAUDE.md`, `.claude/settings.json`, `.claude/factory.json` from the onboard templates, filled for the chosen stack and the tools the user said yes to (`${CLAUDE_SKILL_DIR}/../onboard/templates/`), plus the kit hooks (`lint_changed_file.py`, `forbidden_patterns.py`) if the user wants them.
+- `docs/planning/plans/YYYY-MM-DD-scaffold.md`: the walking skeleton as factory tasks (repo layout, tooling config, one end-to-end slice, tests, run instructions), with `Authorized implementation checks` and the `Approvals` table. `approved_paths` for the scaffold may be broad globs (`src/**`, `tests/**`) and must be listed explicitly.
 
-Wait for approval of each file. Required tooling installs (package init, dependencies) are listed with exact commands for the user to run or to approve one by one; never run them unasked.
+Wait for approval of each file. Package init and dependency installs are listed with exact commands for the user to run or to approve one by one; never run them unasked.
 
 ## 4. Build
 

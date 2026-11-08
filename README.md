@@ -154,7 +154,13 @@ claude
 > /onboard
 ```
 
-Michael asks two questions (prototype or production? anything off limits?), inspects the repo, and proposes: a `CLAUDE.md` or a diff to yours, project settings, `.claude/factory.json` (test paths and extra approved checks), the empty planning folders, and optionally the per-project kit. Every file is shown in full and written only after you approve it. Missing test tooling is named with its install command; nothing is installed.
+Michael asks two questions (prototype or production? anything off limits?), inspects the repo, and then walks through three choices with you, item by item:
+
+- **Hooks**: each existing hook gets a verdict (keep, fix, retire), and missing ones are suggested where a tool exists to back them: lint on edit, type-check on edit, forbidden patterns.
+- **Rules**: the same for `.claude/rules/`, with new rules only where an agent would otherwise get an area wrong.
+- **Tooling**: per area, which linter, formatter, type checker and test runner exist; for each missing one, the standard choice for the stack with its install command. You answer install now, later, or no. You run the installs; the factory never does.
+
+Then it proposes the files: a `CLAUDE.md` or a diff to yours, project settings, `.claude/factory.json` (test paths, approved checks, ask commands, the agreed hook entries), the empty planning folders, and optionally the per-project kit. Every file is shown in full and written only after you approve it. On an empty folder it stops and points to `/newproject`, which asks the discovery questions first and offers the same tooling choices.
 
 Then try it on something small:
 
@@ -200,7 +206,7 @@ Your own work stays: `docs/planning/` with its specs and plans, anything `/onboa
 | `/factory <request>` | A feature or any non-trivial change. The full pipeline with all gates |
 | `/quickfix <symptom>` | A small, well-understood fix. Same gates; Michael implements, Dwight reviews |
 | `/research <question>` | A sourced brief from Oscar: options, trade-offs, verified in official docs versus claimed elsewhere. Writes nothing unless you ask to save it |
-| `/onboard` | An existing repo: inspect it, propose `CLAUDE.md`, settings and planning folders, write only what you approve |
+| `/onboard` | An existing repo: inspect it, review hooks and rules, name missing tooling with install commands, propose `CLAUDE.md`, settings and planning folders; write only what you approve, install nothing |
 | `/newproject <idea>` | An empty folder: questionnaire, design, brief and scaffold plan |
 
 **Seven agents**, each with its own tool list, model and turn cap. None can spawn other agents.
@@ -357,7 +363,7 @@ Each skill opens with a `## Project facts` block. `/onboard` fills it with the r
 
 | Hook | Event | Driven by `.claude/factory.json` |
 |---|---|---|
-| `lint_changed_file.py` | after Edit/Write | `lintOnEdit`: glob, cwd, command with `{file}` and `{venv}` |
+| `lint_changed_file.py` | after Edit/Write | `lintOnEdit`: glob, cwd, command with `{file}` and `{venv}`; `{file}` is optional, so a project-wide type check such as `tsc --noEmit` is one more entry |
 | `forbidden_patterns.py` | before Edit/Write | `forbiddenPatterns`: glob, regex, message. Blocks only **new** occurrences |
 
 `factory.json` also carries `testPaths`, `approvedChecks` and `askCommands` for the global guards, and `mainBranch` and `docsDir` for `/sync-docs`. Templates: `skills/onboard/templates/factory.json` and `settings.json`; `project/rules/_TEMPLATE.md` shows a path-scoped rule. Refresh a repo after the kit improves with `--kit <repo> --force`, then `/onboard` again.
