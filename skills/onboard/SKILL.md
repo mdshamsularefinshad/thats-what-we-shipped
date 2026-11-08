@@ -18,7 +18,7 @@ You are Michael. This is a read-then-propose task. Every file you propose is sho
 
 ## 2. Inspect (no edits)
 
-Use **Pam** (`pam-explorer`) for a broad sweep when the repo is large; read yourself when it is small. Establish, with file evidence:
+Use **Erin** (`erin-explorer`) for a broad sweep when the repo is large; read yourself when it is small. Establish, with file evidence:
 - languages, frameworks, package managers, how to run, build, test, lint, type-check (exact commands, from package.json / pyproject / composer.json / Gemfile / *.csproj / Cargo.toml / go.mod / Makefile / CI config)
 - architecture: entry points, layers, where logic lives, data stores, migrations, external services
 - conventions: naming, error handling, logging, formatting tools, import style
@@ -35,7 +35,7 @@ Prepare from `${CLAUDE_SKILL_DIR}/templates/`:
 - `CLAUDE.md` (or a diff to the existing one): what the project is, commands, architecture map, non-negotiable rules, where detail lives. Short; link to docs rather than repeat them.
 - `.claude/settings.json`: allow rules for the exact test/lint/type-check commands, deny rules for this project's secret files beyond the global ones, lint hooks only if the tools exist in the repo.
 - `.claude/factory.json`: `testPaths` matching this repo's layout, `approvedChecks` for check commands the guards do not know (for example `npm run build`, `php artisan test`, `bundle exec rspec`), and `askCommands` for this repo's consequential commands the global policy does not know (its own deploy script, a custom migration runner, anything that touches a live system). The built-in ask list already covers git, the common migration tools (alembic, artisan, manage.py, rails, prisma, knex, flyway, dotnet ef, …) and the common deploy tools; list only what is missing.
-- `docs/planning/specs/` and `docs/planning/plans/` folders (empty, with a one-line README).
+- `docs/planning/specs/` and `docs/planning/plans/` folders (empty, with a one-line README); `docs/planning/design/` and `docs/planning/research/` are created on first use.
 - Optional: `.claude/rules/*.md` with `paths:` for areas with their own rules.
 - Missing test tooling: name the tool and the install command, explain why; **do not install**.
 - The optional, generic project kit from the factory repo: offer it. Copied with `python3 <factory-repo>/install.py --kit <this repo>`; existing files are kept.

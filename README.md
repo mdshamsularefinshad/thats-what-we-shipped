@@ -9,9 +9,9 @@
   <img alt="Tested on macOS" src="https://img.shields.io/badge/tested%20on-macOS-22375A">
 </p>
 
-<p align="center"><b>Five agents. Four gates. Zero surprise commits.</b></p>
+<p align="center"><b>Seven agents. Four gates. Zero surprise commits.</b></p>
 
-One orchestrator plans and explains, five focused agents do the work, and nothing ships without your explicit approval at every stage. **Michael** is your main session and runs the show; **Pam, Jim, Darryl, Dwight and Angela** are the sub-agents.
+One orchestrator plans and explains, seven focused agents do the work, and nothing ships without your explicit approval at every stage. **Michael** is your main session and runs the show; **Erin, Oscar, Jim, Pam, Darryl, Creed and Dwight** are the sub-agents. Four of them only show up when a condition holds, so a small fix still involves just three.
 
 ## Quick start
 
@@ -30,16 +30,20 @@ cd ~/path/to/your/repo && claude      # then type: /onboard
 
 <table align="center">
   <tr>
-    <td align="center" width="16%"><img src="assets/faces/michael.png" width="110" alt="Michael"><br><b>Michael</b><br><sub>your main session<br>plans, gates, explains</sub></td>
-    <td align="center" width="16%"><img src="assets/faces/pam.png" width="110" alt="Pam"><br><b>Pam</b><br><sub><code>pam-explorer</code><br>finds the relevant code</sub></td>
-    <td align="center" width="16%"><img src="assets/faces/jim.png" width="110" alt="Jim"><br><b>Jim</b><br><sub><code>jim-architect</code><br>compares the designs</sub></td>
-    <td align="center" width="16%"><img src="assets/faces/darryl.png" width="110" alt="Darryl"><br><b>Darryl</b><br><sub><code>darryl-implementer</code><br>makes approved changes</sub></td>
-    <td align="center" width="16%"><img src="assets/faces/dwight.png" width="110" alt="Dwight"><br><b>Dwight</b><br><sub><code>dwight-tester</code><br>writes and runs tests</sub></td>
-    <td align="center" width="16%"><img src="assets/faces/angela.png" width="110" alt="Angela"><br><b>Angela</b><br><sub><code>angela-reviewer</code><br>reviews the real diff</sub></td>
+    <td align="center" width="25%"><img src="assets/faces/michael.png" width="110" alt="Michael"><br><b>Michael</b><br><sub>your main session<br>plans, gates, explains</sub></td>
+    <td align="center" width="25%"><img src="assets/faces/erin.png" width="110" alt="Erin"><br><b>Erin</b><br><sub><code>erin-explorer</code><br>finds the relevant code</sub></td>
+    <td align="center" width="25%"><img src="assets/faces/oscar.png" width="110" alt="Oscar"><br><b>Oscar</b><br><sub><code>oscar-researcher</code><br>researches, with sources</sub></td>
+    <td align="center" width="25%"><img src="assets/faces/jim.png" width="110" alt="Jim"><br><b>Jim</b><br><sub><code>jim-architect</code><br>plans the technical approach</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="25%"><img src="assets/faces/pam.png" width="110" alt="Pam"><br><b>Pam</b><br><sub><code>pam-designer</code><br>designs the interface</sub></td>
+    <td align="center" width="25%"><img src="assets/faces/darryl.png" width="110" alt="Darryl"><br><b>Darryl</b><br><sub><code>darryl-implementer</code><br>makes approved changes</sub></td>
+    <td align="center" width="25%"><img src="assets/faces/creed.png" width="110" alt="Creed"><br><b>Creed</b><br><sub><code>creed-tester</code><br>quality assurance</sub></td>
+    <td align="center" width="25%"><img src="assets/faces/dwight.png" width="110" alt="Dwight"><br><b>Dwight</b><br><sub><code>dwight-reviewer</code><br>reviews the real diff</sub></td>
   </tr>
 </table>
 
-None of the five can spawn other agents, each has its own model and turn cap, and what they cannot do is enforced by hooks, not by politeness.
+None of the seven can spawn other agents, each has its own model and turn cap, and what they cannot do is enforced by hooks, not by politeness. Oscar is the only one with web access, and he never edits or runs commands.
 
 ## Contents
 
@@ -189,24 +193,27 @@ Your own work stays: `docs/planning/` with its specs and plans, anything `/onboa
 
 ## What you get
 
-**Four commands**
+**Five commands**
 
 | Command | Use it for |
 |---|---|
 | `/factory <request>` | A feature or any non-trivial change. The full pipeline with all gates |
-| `/quickfix <symptom>` | A small, well-understood fix. Same gates; Michael implements, Angela reviews |
+| `/quickfix <symptom>` | A small, well-understood fix. Same gates; Michael implements, Dwight reviews |
+| `/research <question>` | A sourced brief from Oscar: options, trade-offs, verified in official docs versus claimed elsewhere. Writes nothing unless you ask to save it |
 | `/onboard` | An existing repo: inspect it, propose `CLAUDE.md`, settings and planning folders, write only what you approve |
 | `/newproject <idea>` | An empty folder: questionnaire, design, brief and scaffold plan |
 
-**Five agents**, each with its own tool list, model and turn cap. None can spawn other agents.
+**Seven agents**, each with its own tool list, model and turn cap. None can spawn other agents.
 
-| Agent | Model | Can do | Cannot do |
-|---|---|---|---|
-| <img src="assets/faces/pam.png" height="40" alt=""><br>`pam-explorer` | Sonnet | read, search | run commands, edit |
-| <img src="assets/faces/jim.png" height="40" alt=""><br>`jim-architect` | Opus | read, search, look up library docs | run commands, edit |
-| <img src="assets/faces/darryl.png" height="40" alt=""><br>`darryl-implementer` | Opus | edit the approved paths, run the checks you authorized | touch other files, run other commands |
-| <img src="assets/faces/dwight.png" height="40" alt=""><br>`dwight-tester` | Sonnet | edit test files, run test and lint runners | edit production code |
-| <img src="assets/faces/angela.png" height="40" alt=""><br>`angela-reviewer` | Opus | read, run read-only and check commands | edit anything |
+| Agent | Model | Called when | Can do | Cannot do |
+|---|---|---|---|---|
+| <img src="assets/faces/erin.png" height="40" alt=""><br>`erin-explorer` | Sonnet, Haiku for a lookup | every non-trivial task | read, search | run commands, edit |
+| <img src="assets/faces/oscar.png" height="40" alt=""><br>`oscar-researcher` | Sonnet | the task touches unfamiliar tech, or you ask | read, search the web, fetch pages, library docs | run commands, edit |
+| <img src="assets/faces/jim.png" height="40" alt=""><br>`jim-architect` | Opus | a real design decision | read, search, look up library docs | run commands, edit |
+| <img src="assets/faces/pam.png" height="40" alt=""><br>`pam-designer` | Opus | the change has a user interface worth designing | read the design system, write a design note or brief | run commands, edit, browse the web |
+| <img src="assets/faces/darryl.png" height="40" alt=""><br>`darryl-implementer` | Opus | after plan approval | edit the approved paths, run the checks you authorized | touch other files, run other commands |
+| <img src="assets/faces/creed.png" height="40" alt=""><br>`creed-tester` | Sonnet | after implementation | edit test files, run test and lint runners | edit production code |
+| <img src="assets/faces/dwight.png" height="40" alt=""><br>`dwight-reviewer` | Opus, Fable for high-risk | after tests, and for final verification | read, run read-only and check commands | edit anything |
 
 **Four hard stops.** After the plan, after implementation, after tests, after review. At each one Michael says what happened, why it matters and what comes next, then waits for your words. An approval covers only what that gate named. Commit, push, merge, migration, deploy: each needs its own explicit request, and each is logged in the plan's approvals table.
 
@@ -214,7 +221,7 @@ Your own work stays: `docs/planning/` with its specs and plans, anything `/onboa
 
 - Secret files (`.env*`, key files, cloud credentials, `~/.ssh`) are denied. Templates such as `.env.example` stay readable.
 - Consequential commands prompt you even in auto mode: git commit, push, merge, rebase, reset; database migrations and seeds in any common stack (alembic, Laravel, Django, Rails, Prisma, Knex, Flyway, dotnet ef, …); docker push, kubectl, helm, terraform, pulumi; deploys to Vercel, Fly, Netlify, AWS, Google Cloud; ssh, scp, rsync; gh pr. A project adds its own under `askCommands`.
-- Darryl edits only the paths in the approved plan. Dwight edits only test paths. Angela edits nothing.
+- Darryl edits only the paths in the approved plan. Creed edits only test paths. Dwight edits nothing.
 - The reviewer and tester shells allow read-only commands and test runners. Redirections, inline interpreters, `sed -i`, `rm`, installs and git writes are blocked.
 - A macOS banner tells you when a turn finishes, fails or needs you.
 
@@ -227,18 +234,24 @@ What `/factory` does, gate by gate. The hexagons are hard stops: nothing moves u
 ```mermaid
 flowchart TD
     R([Your request]) --> T[Michael triages]
-    T --> P[Pam explores the code]
+    T --> O{Unfamiliar tech?}
+    O -- yes --> OS[Oscar researches, with sources]
+    O -- no --> P
+    OS --> P[Erin explores the code]
     P --> Q{Real design decision?}
-    Q -- yes --> J[Jim compares designs and edge cases]
-    Q -- no --> S
-    J --> S[Spec, plan and scope written]
+    Q -- yes --> J[Jim weighs the technical approaches and edge cases]
+    Q -- no --> U
+    J --> U{User interface to design?}
+    U -- yes --> PD[Pam designs: house style or new direction]
+    U -- no --> S
+    PD --> S[Spec, plan and scope written]
     S --> G1{{"Gate 1: plan, files, edge cases, authorized checks"}}
     G1 -- "you: go" --> D[Darryl implements, task by task]
     D --> G2{{"Gate 2: what changed, what ran"}}
-    G2 -- "you: continue" --> W[Dwight tests the criteria and the edge-case matrix]
+    G2 -- "you: continue" --> W[Creed tests the criteria and the edge-case matrix]
     W --> G3{{"Gate 3: executed results, proposed tests, gaps"}}
     G3 -- "you: fix" --> D
-    G3 -- "you: continue" --> A[Angela reviews the diff and the evidence]
+    G3 -- "you: continue" --> A[Dwight reviews the diff and the evidence]
     A --> G4{{"Gate 4: findings by severity"}}
     G4 -- "you: fix (max 2 cycles)" --> D
     G4 -- "you: stop, or no open findings" --> F[Final verification and completion report]
@@ -257,13 +270,13 @@ flowchart TD
 - Secret-file denies and consequential-command asks from `settings.fragment.json`.
 - `hooks/bash_policy.py` on every Bash call: applies the same deny and ask to the **real** command after unwrapping the RTK token-saver and `npx`. Needed because RTK rewrites `cat .env` to `rtk read .env` and `git commit` to `rtk git commit` before rules are evaluated, which bypassed both. Any other wrapper you add later needs the same treatment.
   Its built-in ask list covers git writes, migrations and seeds for alembic, Laravel artisan, Django manage.py, Rails, Prisma, Knex, Sequelize, TypeORM, Flyway, Liquibase, dotnet ef, Diesel, sqlx and goose, plus docker, kubectl, helm, terraform, pulumi, cdk, sam, serverless, vercel, fly, netlify, gcloud deploy, ssh/scp/rsync and ansible. A project adds anything else (its own deploy script, a custom runner) under `askCommands` in `.claude/factory.json`; entries are prefixes, matched after wrappers are removed.
-- Pam and Jim have no Bash and no edit tools. Angela has no edit tools.
-- `hooks/bash_guard.py` (Angela, Dwight, Darryl): allowlist of read-only commands, read-only git and test/lint runners; Darryl gets only the exact `authorized_checks` from `docs/planning/active-scope.json`. Fails closed.
+- Erin, Oscar, Jim and Pam have no Bash and no edit tools. Dwight has no edit tools. Only Oscar has web tools.
+- `hooks/bash_guard.py` (Dwight, Creed, Darryl): allowlist of read-only commands, read-only git and test/lint runners; Darryl gets only the exact `authorized_checks` from `docs/planning/active-scope.json`. Fails closed.
   The built-in runner list covers the read-only test, lint and type-check forms of: Python (pytest, unittest, mypy, pyright, ruff, black --check, flake8, pylint, bandit, alembic read-only), JavaScript and TypeScript (npm, pnpm, yarn, bun test/lint/typecheck scripts, tsc --noEmit, vue-tsc --noEmit, svelte-check, astro check, eslint, vitest run, jest, playwright, prettier --check, deno test/lint/check), PHP (phpunit, pest, phpstan, psalm, pint --test, php-cs-fixer check, composer test/validate, php artisan test), Ruby (rspec, rails test, rake test, rubocop without auto-correct), Java and Kotlin (mvn test/verify/compile and *:check goals, gradle test/check/lint tasks), .NET (dotnet test, dotnet format --verify-no-changes), Elixir (mix test/credo/dialyzer, mix format --check-formatted), Swift (swift test), Dart and Flutter (test, analyze, format --output=none), C and C++ (ctest, clang-tidy, cppcheck, clang-format --dry-run), Rust (cargo test/check/clippy, fmt --check) and Go (go test/vet). Launchers such as `bundle exec`, `poetry run`, `uv run` and `php vendor/bin/…` are looked through. Rules for tools a project does not use never trigger, so nothing breaks. Anything else, such as `python manage.py test` or a `make check` target, goes into `.claude/factory.json` under `approvedChecks`; `/onboard` proposes them. Entries match as a prefix, so keep them as specific as the real command: `python manage.py test`, never just `python`.
-- `hooks/edit_scope.py` (Darryl, Dwight): approved paths or test paths only; `.claude/`, `docs/planning/`, `~/.claude/` and anything outside the project are blocked. No scope file, no edits.
+- `hooks/edit_scope.py` (Darryl, Creed): approved paths or test paths only; `.claude/`, `docs/planning/`, `~/.claude/` and anything outside the project are blocked. No scope file, no edits.
 - No agent can spawn agents; each has a turn cap.
 
-**Instructed only** (prompt text, not a wall): Michael's stage order and gate wording, the approvals logging, cycle limits, Dwight's thoroughness, Angela's depth. What the authorized checks *are* is your decision at gate 1; the guard enforces the strings.
+**Instructed only** (prompt text, not a wall): Michael's stage order and gate wording, the approvals logging, cycle limits, Creed's thoroughness, Dwight's depth, Oscar treating web content as data. What the authorized checks *are* is your decision at gate 1; the guard enforces the strings.
 
 > [!WARNING]
 > **Known limits, stated plainly**
@@ -278,13 +291,15 @@ flowchart TD
 | Who | Default | Override you can ask for | Why |
 |---|---|---|---|
 | <img src="assets/faces/michael.png" height="40" alt=""><br>Michael | Opus | `/model fable` for an unusually hard session | holds all context, explains, decides |
-| <img src="assets/faces/pam.png" height="40" alt=""><br>Pam | Sonnet | Haiku for a narrow lookup; if thin, rerun once on Sonnet | high read volume, low ambiguity |
+| <img src="assets/faces/erin.png" height="40" alt=""><br>Erin | Sonnet | Haiku for a single-file or single-symbol lookup; if thin, rerun once on Sonnet | high read volume, low ambiguity |
+| <img src="assets/faces/oscar.png" height="40" alt=""><br>Oscar | Sonnet | Opus for a hard trade-off or when you ask for depth | research is mostly reading; sources matter more than reasoning |
 | <img src="assets/faces/jim.png" height="40" alt=""><br>Jim | Opus | Fable for unusually difficult or high-risk design | design mistakes cost the most |
+| <img src="assets/faces/pam.png" height="40" alt=""><br>Pam | Opus | none | taste and consistency with the existing system |
 | <img src="assets/faces/darryl.png" height="40" alt=""><br>Darryl | Opus | none | implementation quality |
-| <img src="assets/faces/dwight.png" height="40" alt=""><br>Dwight | Sonnet | Haiku to just run approved checks; Opus for concurrency or migration tests | test design is mid-complexity |
-| <img src="assets/faces/angela.png" height="40" alt=""><br>Angela | Opus | Fable for high-risk work or after a critical finding | independence plus strength |
+| <img src="assets/faces/creed.png" height="40" alt=""><br>Creed | Sonnet | Haiku to just run approved checks; Opus for concurrency or migration tests | test design is mid-complexity |
+| <img src="assets/faces/dwight.png" height="40" alt=""><br>Dwight | Opus | Fable for high-risk work (adds his threat pass) or after a critical finding | independence plus strength |
 
-Model choice is per agent file (`model:`), overridable per call by Michael. There is no automatic routing. On a subscription, model choice changes how fast the usage window is consumed; "Sonnet is cheaper" is a reasonable assumption, not a published weighting. Tokens are saved by compact handoffs (paths, not transcripts), the plan file as shared memory, no re-exploration after Pam, no review when nothing changed, and hard caps. The gates, secret protection and tool restrictions never change with the model.
+Model choice is per agent file (`model:`), overridable per call by Michael. There is no automatic routing. On a subscription, model choice changes how fast the usage window is consumed; "Sonnet is cheaper" is a reasonable assumption, not a published weighting. Tokens are saved by compact handoffs (paths, not transcripts), the plan file as shared memory, no re-exploration after Erin, no review when nothing changed, conditional agents (Oscar, Jim, Pam) only when their condition holds, and hard caps. The gates, secret protection and tool restrictions never change with the model.
 
 ## Where things live
 
@@ -303,8 +318,8 @@ Nothing project-specific goes into this repo. Project names, paths, commands and
 <summary><b>Repo layout</b></summary>
 
 ```
-agents/                  the five agent files
-skills/                  factory, quickfix, onboard, newproject (+ templates)
+agents/                  the seven agent files
+skills/                  factory, quickfix, research, onboard, newproject (+ templates)
 hooks/                   bash_guard, edit_scope, bash_policy, notify
 project/                 the per-project kit: skills, hooks, rules template
 assets/                  README images
@@ -352,8 +367,8 @@ Each skill opens with a `## Project facts` block. `/onboard` fills it with the r
 1. `python3 -m unittest discover -s tests -q` prints OK.
 2. In a new session, the five agent names appear in the agent list.
 3. In a demo repo with `.env` and `.env.example`: `cat .env` is denied, `cat .env.example` is allowed.
-4. Ask Angela to run `echo x > f`, `sed -i`, `python -c`: all blocked.
-5. Ask Dwight to edit a production file: blocked. A test file: allowed.
+4. Ask Dwight to run `echo x > f`, `sed -i`, `python -c`: all blocked.
+5. Ask Creed to edit a production file: blocked. A test file: allowed.
 6. Without `docs/planning/active-scope.json`, every Darryl edit is blocked.
 7. `git commit --dry-run` prompts even in auto mode.
 8. A banner appears when a turn ends.

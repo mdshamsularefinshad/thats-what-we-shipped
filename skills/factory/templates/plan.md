@@ -32,7 +32,7 @@ Only these exact commands may run during Stage 2. Approved at Gate 1.
 - Stage 4: cycle 1 verdict …, cycle 2 verdict …, final verification …
 
 ## Review
-Angela's findings, each with resolution (fixed in cycle n / accepted by user on date / open).
+Dwight's findings, each with resolution (fixed in cycle n / accepted by user on date / open).
 
 ## Completion report
 (filled from completion-report.md at Stage 5)

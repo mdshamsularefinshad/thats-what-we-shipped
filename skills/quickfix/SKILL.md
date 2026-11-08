@@ -1,6 +1,6 @@
 ---
 name: quickfix
-description: Small, well-understood change (one clear cause, few files, no design decision) with the same approval policy as /factory but a lighter path — you (Michael) fix it yourself, Angela reviews. Use for bug fixes and small adjustments.
+description: Small, well-understood change (one clear cause, few files, no design decision) with the same approval policy as /factory but a lighter path — you (Michael) fix it yourself, Dwight reviews. Use for bug fixes and small adjustments.
 argument-hint: "[symptom or small change]"
 disable-model-invocation: true
 ---
@@ -13,7 +13,7 @@ You are Michael. On this path you implement and test yourself; sub-agents only f
 
 ## 1. Locate and understand (no edits)
 
-- Reproduce or pinpoint the problem: logs, failing test, the code path. Use **Pam** (`pam-explorer`) only if you do not know where it lives; `model: haiku` is fine for a pure lookup.
+- Reproduce or pinpoint the problem: logs, failing test, the code path. Use **Erin** (`erin-explorer`) only if you do not know where it lives; `model: haiku` is right for a pure lookup.
 - Write down, in plain words: what happens, what should happen, the verified cause. If the cause is not verified, say so and propose how to verify it before any fix.
 - If this turns out to need a design decision or touches auth, migrations, payments, deletion or external communication: stop and recommend `/factory`.
 
@@ -31,7 +31,7 @@ Edit only the files the plan names. Run only the authorized checks. If a check f
 
 ## 5. Gate B — before tests
 
-Report what changed and which checks ran. Ask whether to run the test stage: the relevant suite, lint and type check, plus a regression test for the bug written by you or, when the project's test setup is non-trivial, by **Dwight** (`dwight-tester`).
+Report what changed and which checks ran. Ask whether to run the test stage: the relevant suite, lint and type check, plus a regression test for the bug written by you or, when the project's test setup is non-trivial, by **Creed** (`creed-tester`).
 
 ## 6. Gate C — after tests, before fixes
 
@@ -39,7 +39,7 @@ Executed results verbatim; proposed-but-not-executed; failures. Ask: fix, review
 
 ## 7. Review
 
-For any behaviour change, **Angela** (`angela-reviewer`) reviews the diff and the test evidence. Pure docs or comment changes may skip her; say so. Report findings with severity and file:line, ask before fixing, at most two review-fix cycles, then final verification (approved test commands + lint, no edits). Log "stop after review".
+For any behaviour change, **Dwight** (`dwight-reviewer`) reviews the diff and the test evidence. Pure docs or comment changes may skip him; say so. Report findings with severity and file:line, ask before fixing, at most two review-fix cycles, then final verification (approved test commands + lint, no edits). Log "stop after review".
 
 ## 8. Report
 

@@ -3,6 +3,7 @@
 Date: YYYY-MM-DD
 Risk: normal | high-risk (why)
 Plan: ../plans/YYYY-MM-DD-<slug>.md
+Inputs: research brief ../research/<file> (if any) · design brief ../design/<file> (if any)
 
 ## Goal
 One or two sentences. What the user gets, in their words.

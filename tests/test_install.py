@@ -185,7 +185,7 @@ class Dialogue(TempRepo):
         quiet(install.install, install.global_target(home), False)
         with self.answers("3", "1", "n"), self.assertRaises(SystemExit):
             quiet(install.dialogue, home)
-        self.assertTrue(os.path.exists(os.path.join(home, "agents", "pam-explorer.md")))
+        self.assertTrue(os.path.exists(os.path.join(home, "agents", "erin-explorer.md")))
 
     def test_no_install_to_remove(self):
         with self.answers("3", "1"), self.assertRaises(SystemExit):

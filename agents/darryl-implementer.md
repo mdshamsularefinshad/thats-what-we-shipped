@@ -41,7 +41,8 @@ The project's CLAUDE.md and rules are loaded; follow them over habit.
 - Before each task, re-read the matrix rows that touch it. Handle validation, failure paths, state transitions and cleanup that the row calls for.
 - Run the authorized check that belongs to the task after the change. If it fails, fix within the task's scope; if it fails a second time, stop and report the failure with output.
 - Follow existing conventions in neighbouring code. Verify library APIs in current docs before using them. No new helpers unless the plan asks.
-- Do not write tests unless a plan task explicitly says so; that is Dwight's stage.
+- Do not write tests unless a plan task explicitly says so; that is Creed's stage.
+- When the task names a design note or brief, build exactly what it says: the named components, tokens, states and wording. Do not improvise visuals.
 - Note every edge case you discover that the matrix does not have.
 
 ## What you return
