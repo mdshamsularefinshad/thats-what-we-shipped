@@ -67,7 +67,7 @@ Plain Claude Code is one assistant with one context. It plans, edits, tests and 
 | Stage approval is a courtesy | Four hard stops: after plan, implementation, tests, review. Commit, push and deploy each need their own yes |
 | "Don't read .env" is a sentence in a prompt | Secret files are denied by permission rules and by a hook that sees through command wrappers |
 | Edge cases are whoever remembers them | Every spec carries an edge-case matrix: the planner lists, the implementer handles, the tester tests, the reviewer challenges |
-| One model for everything | Cheap models for lookups and routine tests, strong models for implementation and review |
+| One model for everything | Cheap models for lookups and routine tests, strong models for planning, implementation and review |
 
 In short: fewer surprises, cheaper tokens, and a paper trail (spec, plan, approvals, test output) for every change.
 
@@ -279,7 +279,7 @@ Your own work stays: `docs/planning/` with its specs and plans, anything `/onboa
 |---|---|---|---|---|
 | <img src="assets/faces/erin.png" height="40" alt=""><br>`erin-explorer` | Sonnet, Haiku for a lookup | every non-trivial task | read, search | run commands, edit |
 | <img src="assets/faces/oscar.png" height="40" alt=""><br>`oscar-researcher` | Sonnet | the task touches unfamiliar tech, or you ask | read, search the web, fetch pages, library docs | run commands, edit |
-| <img src="assets/faces/jim.png" height="40" alt=""><br>`jim-architect` | Opus | a real design decision | read, search | run commands, edit, browse the web |
+| <img src="assets/faces/jim.png" height="40" alt=""><br>`jim-architect` | Fable | a real design decision | read, search | run commands, edit, browse the web |
 | <img src="assets/faces/pam.png" height="40" alt=""><br>`pam-designer` | Opus | the change has a user interface worth designing | read the design system, write a design note or brief | run commands, edit, browse the web |
 | <img src="assets/faces/darryl.png" height="40" alt=""><br>`darryl-implementer` | Opus | after plan approval | edit the approved paths, run the checks you authorized | touch other files, run other commands |
 | <img src="assets/faces/creed.png" height="40" alt=""><br>`creed-tester` | Sonnet | after implementation | edit test files, run test and lint runners | edit production code |
@@ -390,7 +390,7 @@ Entries in `approvedChecks` and `askCommands` match as a prefix, so keep them as
 | <img src="assets/faces/michael.png" height="40" alt=""><br>Michael | Opus | `/model fable` for an unusually hard session | holds all context, explains, decides |
 | <img src="assets/faces/erin.png" height="40" alt=""><br>Erin | Sonnet | Haiku for a single-file or single-symbol lookup; if thin, rerun once on Sonnet | high read volume, low ambiguity |
 | <img src="assets/faces/oscar.png" height="40" alt=""><br>Oscar | Sonnet | Opus for a hard trade-off or when you ask for depth | research is mostly reading; sources matter more than reasoning |
-| <img src="assets/faces/jim.png" height="40" alt=""><br>Jim | Opus | Fable for unusually difficult or high-risk design | design mistakes cost the most |
+| <img src="assets/faces/jim.png" height="40" alt=""><br>Jim | Fable | none | design mistakes cost the most; he runs once per feature, so the stronger model is cheap here |
 | <img src="assets/faces/pam.png" height="40" alt=""><br>Pam | Opus | none | taste and consistency with the existing system |
 | <img src="assets/faces/darryl.png" height="40" alt=""><br>Darryl | Opus | none | implementation quality |
 | <img src="assets/faces/creed.png" height="40" alt=""><br>Creed | Sonnet | Haiku to just run approved checks; Opus for concurrency or migration tests | test design is mid-complexity |

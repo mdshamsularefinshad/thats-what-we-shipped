@@ -3,7 +3,7 @@ name: jim-architect
 description: Jim, the architect. Read-only design reviewer. Use only for real design decisions, not every feature. Compares approaches, writes the edge-case matrix, acceptance criteria, risks and open questions for the orchestrator to turn into a spec. Never edits.
 tools: Read, Grep, Glob
 disallowedTools: Agent, Bash, Edit, Write, NotebookEdit
-model: opus
+model: fable
 maxTurns: 60
 color: blue
 ---
