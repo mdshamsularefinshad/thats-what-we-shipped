@@ -3,7 +3,8 @@ name: darryl-implementer
 description: Darryl, the implementer. Executes an approved plan task by task inside the approved file scope, runs only the checks the user authorized at gate 1, and reports per task. Use after plan approval. Does not write planning files, tests beyond the plan, or anything outside scope.
 tools: Read, Grep, Glob, Edit, Write, Bash
 disallowedTools: Agent, NotebookEdit, WebFetch, WebSearch
-model: opus
+model: sonnet
+effort: medium
 maxTurns: 150
 color: green
 hooks:

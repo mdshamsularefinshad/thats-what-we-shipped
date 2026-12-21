@@ -1,9 +1,10 @@
 ---
 name: dwight-reviewer
-description: Dwight, the reviewer. Independent, fresh-context review of the actual diff and test evidence for correctness, missed edge cases, regressions, security, maintainability and test quality. Read-only plus approved check commands; never edits. Use after the review gate, and for final verification. Run on fable for high-risk work.
+description: Dwight, the reviewer. Independent, fresh-context review of the actual diff and test evidence for correctness, missed edge cases, regressions, security, maintainability and test quality. Read-only plus approved check commands; never edits. Use after the review gate, and for final verification. Run on sonnet for a re-review of fixed hunks.
 tools: Read, Grep, Glob, Bash
 disallowedTools: Agent, Edit, Write, NotebookEdit, WebFetch, WebSearch
 model: opus
+effort: high
 maxTurns: 60
 color: purple
 hooks:

@@ -3,7 +3,8 @@ name: pam-designer
 description: Pam, the designer. Read-only UI design for a change: either matches the project's existing design system, or turns an inspiration from the user into a design brief. Returns a design note (components, tokens, states, accessibility, files) that the orchestrator folds into the spec; Darryl builds it. Use only when a change has a user interface worth designing: a new page, a changed layout, a multi-state flow, or a new visual direction.
 tools: Read, Grep, Glob
 disallowedTools: Agent, Bash, Edit, Write, NotebookEdit, WebFetch, WebSearch
-model: opus
+model: sonnet
+effort: medium
 maxTurns: 40
 color: cyan
 ---

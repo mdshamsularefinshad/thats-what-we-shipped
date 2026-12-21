@@ -4,6 +4,7 @@ description: Oscar, the researcher. The only agent with web access. Researches a
 tools: Read, Grep, Glob, WebSearch, WebFetch, mcp__plugin_context7_context7__resolve-library-id, mcp__plugin_context7_context7__query-docs
 disallowedTools: Agent, Bash, Edit, Write, NotebookEdit
 model: sonnet
+effort: medium
 maxTurns: 40
 color: blue
 ---

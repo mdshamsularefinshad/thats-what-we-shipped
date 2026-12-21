@@ -4,6 +4,7 @@ description: Jim, the architect. Read-only design reviewer. Use only for real de
 tools: Read, Grep, Glob
 disallowedTools: Agent, Bash, Edit, Write, NotebookEdit
 model: fable
+effort: high
 maxTurns: 60
 color: blue
 ---

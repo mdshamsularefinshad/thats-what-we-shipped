@@ -12,4 +12,7 @@ First public version. Tested with Claude Code 2.1.314 on macOS with Python 3.14.
 - Jim plans on Fable by default (was Opus with Fable on request); Michael stays on Opus.
 - Michael continues the same Darryl, Pam and Creed for follow-up work on a feature (scope extensions, fixes, design changes, test re-runs); Dwight always starts fresh.
 - `/factory` stops instead of overwriting another unfinished plan's `active-scope.json`; the README explains running two features at once with git worktrees.
+- New model tiers: Erin on Haiku (Sonnet for a multi-area map); Pam and Darryl on Sonnet, with Opus for a new visual direction (Pam) or high-risk work (Darryl).
+- Dwight on Opus with no Fable; a re-review of fixed hunks runs on Sonnet at medium effort, unless a fixed finding was critical. The final read is skipped when nothing changed since his last review.
+- Every agent file sets an explicit `effort:` (Erin, Oscar, Pam, Darryl, Creed medium; Jim and Dwight high); the run-only Haiku Creed pass uses low.
 - Onboarding reviews existing hooks and rules, proposes missing tooling with install commands, and records how the repo keeps its documentation.

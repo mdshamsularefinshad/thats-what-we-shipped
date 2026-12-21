@@ -67,7 +67,7 @@ Plain Claude Code is one assistant with one context. It plans, edits, tests and 
 | Stage approval is a courtesy | Four hard stops: after plan, implementation, tests, review. Commit, push and deploy each need their own yes |
 | "Don't read .env" is a sentence in a prompt | Secret files are denied by permission rules and by a hook that sees through command wrappers |
 | Edge cases are whoever remembers them | Every spec carries an edge-case matrix: the planner lists, the implementer handles, the tester tests, the reviewer challenges |
-| One model for everything | Cheap models for lookups and routine tests, strong models for planning, implementation and review |
+| One model for everything | Cheap models for lookups, tests and everyday implementation; strong models for planning, review and high-risk work |
 
 In short: fewer surprises, cheaper tokens, and a paper trail (spec, plan, approvals, test output) for every change.
 
@@ -277,13 +277,13 @@ Your own work stays: `docs/planning/` with its specs and plans, anything `/onboa
 
 | Agent | Model | Called when | Can do | Cannot do |
 |---|---|---|---|---|
-| <img src="assets/faces/erin.png" height="40" alt=""><br>`erin-explorer` | Sonnet, Haiku for a lookup | every non-trivial task | read, search | run commands, edit |
+| <img src="assets/faces/erin.png" height="40" alt=""><br>`erin-explorer` | Haiku, Sonnet for a multi-area map | every non-trivial task | read, search | run commands, edit |
 | <img src="assets/faces/oscar.png" height="40" alt=""><br>`oscar-researcher` | Sonnet | the task touches unfamiliar tech, or you ask | read, search the web, fetch pages, library docs | run commands, edit |
 | <img src="assets/faces/jim.png" height="40" alt=""><br>`jim-architect` | Fable | a real design decision | read, search | run commands, edit, browse the web |
-| <img src="assets/faces/pam.png" height="40" alt=""><br>`pam-designer` | Opus | the change has a user interface worth designing | read the design system, write a design note or brief | run commands, edit, browse the web |
-| <img src="assets/faces/darryl.png" height="40" alt=""><br>`darryl-implementer` | Opus | after plan approval | edit the approved paths, run the checks you authorized | touch other files, run other commands |
+| <img src="assets/faces/pam.png" height="40" alt=""><br>`pam-designer` | Sonnet, Opus for a new direction | the change has a user interface worth designing | read the design system, write a design note or brief | run commands, edit, browse the web |
+| <img src="assets/faces/darryl.png" height="40" alt=""><br>`darryl-implementer` | Sonnet, Opus for high-risk work | after plan approval | edit the approved paths, run the checks you authorized | touch other files, run other commands |
 | <img src="assets/faces/creed.png" height="40" alt=""><br>`creed-tester` | Sonnet | after implementation | edit test files, run test and lint runners | edit production code |
-| <img src="assets/faces/dwight.png" height="40" alt=""><br>`dwight-reviewer` | Opus, Fable for high-risk | after tests, and for final verification | read, run read-only and check commands | edit anything |
+| <img src="assets/faces/dwight.png" height="40" alt=""><br>`dwight-reviewer` | Opus, Sonnet for a re-review | after tests, and for final verification | read, run read-only and check commands | edit anything |
 
 **Four hard stops.** After the plan, after implementation, after tests, after review. At each one Michael says what happened, why it matters and what comes next, then waits for your words. An approval covers only what that gate named. Commit, push, merge, migration, deploy: each needs its own explicit request, and each is logged in the plan's approvals table.
 
@@ -385,18 +385,18 @@ Entries in `approvedChecks` and `askCommands` match as a prefix, so keep them as
 
 ## Model policy
 
-| Who | Default | Override you can ask for | Why |
-|---|---|---|---|
-| <img src="assets/faces/michael.png" height="40" alt=""><br>Michael | Opus | `/model fable` for an unusually hard session | holds all context, explains, decides |
-| <img src="assets/faces/erin.png" height="40" alt=""><br>Erin | Sonnet | Haiku for a single-file or single-symbol lookup; if thin, rerun once on Sonnet | high read volume, low ambiguity |
-| <img src="assets/faces/oscar.png" height="40" alt=""><br>Oscar | Sonnet | Opus for a hard trade-off or when you ask for depth | research is mostly reading; sources matter more than reasoning |
-| <img src="assets/faces/jim.png" height="40" alt=""><br>Jim | Fable | none | design mistakes cost the most; he runs once per feature, so the stronger model is cheap here |
-| <img src="assets/faces/pam.png" height="40" alt=""><br>Pam | Opus | none | taste and consistency with the existing system |
-| <img src="assets/faces/darryl.png" height="40" alt=""><br>Darryl | Opus | none | implementation quality |
-| <img src="assets/faces/creed.png" height="40" alt=""><br>Creed | Sonnet | Haiku to just run approved checks; Opus for concurrency or migration tests | test design is mid-complexity |
-| <img src="assets/faces/dwight.png" height="40" alt=""><br>Dwight | Opus | Fable for high-risk work (adds his threat pass) or after a critical finding | independence plus strength |
+| Who | Default | Effort | Override you can ask for | Why |
+|---|---|---|---|---|
+| <img src="assets/faces/michael.png" height="40" alt=""><br>Michael | Opus | the session's own setting | `/model fable` for an unusually hard session | holds all context, explains, decides |
+| <img src="assets/faces/erin.png" height="40" alt=""><br>Erin | Haiku | medium | Sonnet for a map that spans several areas, or once when a Haiku answer is thin | high read volume, low ambiguity |
+| <img src="assets/faces/oscar.png" height="40" alt=""><br>Oscar | Sonnet | medium | Opus for a hard trade-off or when you ask for depth | research is mostly reading; sources matter more than reasoning |
+| <img src="assets/faces/jim.png" height="40" alt=""><br>Jim | Fable | high | none | design mistakes cost the most; he runs once per feature, so the stronger model is cheap here |
+| <img src="assets/faces/pam.png" height="40" alt=""><br>Pam | Sonnet | medium | Opus for a new direction | taste and consistency with the existing system |
+| <img src="assets/faces/darryl.png" height="40" alt=""><br>Darryl | Sonnet | medium | Opus for high-risk work | implementation quality |
+| <img src="assets/faces/creed.png" height="40" alt=""><br>Creed | Sonnet | medium | Haiku at low effort to just run approved checks; Opus for concurrency or migration tests | test design is mid-complexity |
+| <img src="assets/faces/dwight.png" height="40" alt=""><br>Dwight | Opus | high | Sonnet at medium effort for a re-review of fixed hunks (Opus when a fixed finding was critical) | independence plus strength |
 
-Model choice is per agent file (`model:`), overridable per call by Michael. The installer does not change your main session's model; run Michael on Opus with `/model opus` (or set it in your settings) for the best planning and explanations. There is no automatic routing. On a subscription, model choice changes how fast the usage window is consumed; "Sonnet is cheaper" is a reasonable assumption, not a published weighting. Tokens are saved by compact handoffs (paths, not transcripts), the plan file as shared memory, no re-exploration after Erin, no review when nothing changed, conditional agents (Oscar, Jim, Pam) only when their condition holds, and hard caps. The gates, secret protection and tool restrictions never change with the model.
+Model and effort are set per agent file (`model:`, `effort:`), and Michael can override either per call. The files use aliases (`haiku`, `sonnet`, `opus`, `fable`), so each account gets its newest version of each model and nothing is pinned. On Bedrock, Vertex and Foundry the `haiku` alias resolves to Haiku 4.5; there you may prefer Erin on Sonnet. The installer does not change your main session's model; run Michael on Opus with `/model opus` (or set it in your settings) for the best planning and explanations. There is no automatic routing. On a subscription, model choice changes how fast the usage window is consumed; "Sonnet is cheaper" is a reasonable assumption, not a published weighting. Tokens are saved by compact handoffs (paths, not transcripts), the plan file as shared memory, no re-exploration after Erin, no review when nothing changed, conditional agents (Oscar, Jim, Pam) only when their condition holds, and hard caps. The gates, secret protection and tool restrictions never change with the model.
 
 ## Where things live
 
