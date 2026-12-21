@@ -32,7 +32,7 @@ Round 2 (after round 1):
 
 ## 2. Architecture
 
-Send **Jim** (`jim-architect`) the answers and ask for: 2–3 architecture options with trade-offs, a recommendation, the initial edge-case matrix (auth, data, failure paths, limits), acceptance criteria for a walking skeleton, risks. Use `model: fable` only if the problem is unusually hard. Relay open questions.
+Send **Jim** (`jim-architect`) the answers and ask for: 2–3 architecture options with trade-offs, a recommendation, the initial edge-case matrix (auth, data, failure paths, limits), acceptance criteria for a walking skeleton, risks. Relay open questions.
 
 ## 3. Brief and setup, for approval
 

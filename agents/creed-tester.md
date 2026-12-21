@@ -4,6 +4,7 @@ description: Creed, the tester (Quality Assurance). Writes tests for the accepta
 tools: Read, Grep, Glob, Edit, Write, Bash
 disallowedTools: Agent, NotebookEdit, WebFetch, WebSearch
 model: sonnet
+effort: medium
 maxTurns: 100
 color: yellow
 hooks:

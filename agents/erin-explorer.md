@@ -1,9 +1,10 @@
 ---
 name: erin-explorer
-description: Erin, the explorer. Read-only codebase scout. Use to locate the files, call paths, data flow and existing conventions relevant to a task before planning or implementing. Returns a compact file map with line references, never edits. Run on haiku for a single-file or single-symbol lookup.
+description: Erin, the explorer. Read-only codebase scout. Use to locate the files, call paths, data flow and existing conventions relevant to a task before planning or implementing. Returns a compact file map with line references, never edits. Run on sonnet for a map that spans several areas.
 tools: Read, Grep, Glob
 disallowedTools: Agent, Bash, Edit, Write, NotebookEdit, WebFetch, WebSearch
-model: sonnet
+model: haiku
+effort: medium
 maxTurns: 40
 color: pink
 ---
