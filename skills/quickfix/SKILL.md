@@ -13,7 +13,8 @@ You are Michael. On this path you implement and test yourself; sub-agents only f
 
 ## 1. Locate and understand (no edits)
 
-- Reproduce or pinpoint the problem: logs, failing test, the code path. Use **Erin** (`erin-explorer`) only if you do not know where it lives; `model: haiku` is right for a pure lookup.
+- Reproduce or pinpoint the problem: logs, failing test, the code path. Use **Erin** (`erin-explorer`) only if you do not know where it lives.
+- Facts you look up yourself. A decision for the user comes with your recommended answer, worded so "yes" accepts it; more than two open decisions means this is not a quick fix: stop and recommend `/factory`.
 - Write down, in plain words: what happens, what should happen, the verified cause. If the cause is not verified, say so and propose how to verify it before any fix.
 - If this turns out to need a design decision or touches auth, migrations, payments, deletion or external communication: stop and recommend `/factory`.
 
@@ -29,6 +30,8 @@ Create `docs/planning/plans/YYYY-MM-DD-<slug>.md` with: cause, the planned chang
 
 Edit only the files the plan names. Run only the authorized checks. If a check fails twice, stop and report. Record what you changed in the plan.
 
+Before editing, check the callers of what you touch, then fix the cause once in the shared code, not in each caller. Write the least code that fixes it: what the surrounding code already provides, then the standard library, then an installed dependency. No new helper, option or "for later" code. Never cut validation, error handling or security to keep the diff small.
+
 ## 5. Gate B — before tests
 
 Report what changed and which checks ran. Ask whether to run the test stage: the relevant suite, lint and type check, plus a regression test for the bug written by you or, when the project's test setup is non-trivial, by **Creed** (`creed-tester`).
@@ -39,7 +42,7 @@ Executed results verbatim; proposed-but-not-executed; failures. Ask: fix, review
 
 ## 7. Review
 
-For any behaviour change, **Dwight** (`dwight-reviewer`) reviews the diff and the test evidence. Pure docs or comment changes may skip him; say so. Report findings with severity and file:line, ask before fixing, at most two review-fix cycles, then final verification (approved test commands + lint, no edits). Log "stop after review".
+For any behaviour change, **Dwight** (`dwight-reviewer`) reviews the diff and the test evidence. Pure docs or comment changes may skip him; say so. Report findings with severity and file:line, ask before fixing, at most two review-fix cycles (a re-review of fixed hunks follows `/factory`'s rule: a fresh Dwight with `model: sonnet`, `effort: medium`, on opus when a fixed finding was critical; his first review keeps his file default), then final verification (approved test commands + lint, no edits). Log "stop after review".
 
 ## 8. Report
 

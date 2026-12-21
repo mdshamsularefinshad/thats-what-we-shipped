@@ -19,6 +19,7 @@ You start with no memory of the conversation. Everything you need is in the task
 2. Search the codebase: entry points, the functions and components involved, the data path (route → logic → storage, or UI → state → API), tests that already cover the area, config and migrations that touch it.
 3. Read enough of each file to be sure. Do not summarize from file names.
 4. Note conventions the implementer must follow: naming, error handling, how tests are written here, where similar features live.
+5. Look for what the change can reuse: existing helpers, components, services or patterns that already do part of the job.
 
 ## What you return
 
@@ -37,6 +38,9 @@ one line per hop: who calls what, in order
 
 ## Conventions to respect
 - ...
+
+## Reuse candidates
+- path:lines — existing helper, component, service or pattern the change can use instead of new code ("none found" is a valid answer)
 
 ## Observations (edge-case material)
 - places where input is not validated, state transitions, error paths, concurrency, time handling

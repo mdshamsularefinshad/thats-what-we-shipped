@@ -32,7 +32,15 @@ Files, tables, endpoints, migrations, config, third parties.
 ## Out of scope
 
 ## Open questions
+| # | Decision | Recommended | Answer (user's words) | Date |
+|---|---|---|---|---|
+| 1 | | | | |
+
 Resolved ones stay here with the answer and date.
+
+## Assumptions
+Decisions the user left open: what was assumed, and what changes if it is wrong. Listed at Gate 1.
+- …
 
 ## Done when
 All acceptance criteria verified, matrix rows handled or verified or explicitly accepted, review findings resolved or accepted.
