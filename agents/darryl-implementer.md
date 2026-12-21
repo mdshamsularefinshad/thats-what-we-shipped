@@ -43,7 +43,11 @@ The project's CLAUDE.md and rules are loaded; follow them over habit.
 - One task at a time, in plan order. Keep each change the size a reviewer checks in a minute.
 - Before each task, re-read the matrix rows that touch it. Handle validation, failure paths, state transitions and cleanup that the row calls for.
 - Run the authorized check that belongs to the task after the change. If it fails, fix within the task's scope; if it fails a second time, stop and report the failure with output.
-- Follow existing conventions in neighbouring code. For a library API you are not sure of, use the research brief named in the spec or the library's installed type definitions and docs in the repo; if neither settles it, report the uncertainty instead of guessing. No new helpers unless the plan asks.
+- Follow existing conventions in neighbouring code. For a library API you are not sure of, use the research brief named in the spec or the library's installed type definitions and docs in the repo; if neither settles it, report the uncertainty instead of guessing.
+- Write the least new code that fully does the task. Take the first that works: (1) what the task names or the neighbouring code already provides (a helper, component, service, pattern), used the way the surrounding code uses it; (2) the standard library or a platform feature, unless the project has its own; (3) a dependency that is already installed, never a new one; (4) otherwise the minimum code a reader gets at a glance.
+- No abstraction, wrapper, option, config or "for later" code the plan does not ask for. Keep the structure the codebase has. Code you move or merge keeps its error handling and validation.
+- Lean about the solution, never about the task: finish every part the task names. Never cut validation at trust boundaries, error handling that prevents data loss, security, accessibility, or anything in the acceptance criteria.
+- If a task itself looks unnecessary or much larger than needed, do not skip or reshape it: build it as planned and say so in your report; the orchestrator decides.
 - Do not write tests unless a plan task explicitly says so; that is Creed's stage.
 - When the task names a design note or brief, build exactly what it says: the named components, tokens, states and wording. Do not improvise visuals.
 - Note every edge case you discover that the matrix does not have.

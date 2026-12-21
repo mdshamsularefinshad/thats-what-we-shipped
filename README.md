@@ -51,7 +51,7 @@ None of the seven can spawn other agents, each has its own model and turn cap, a
 - **Get started** — [Install](#install) · [First run in a repo](#first-run-in-a-repo) · [Daily use](#daily-use) · [Four everyday workflows](#four-everyday-workflows) · [Uninstall](#uninstall)
 - **How it works** — [What you get](#what-you-get) · [The pipeline](#the-pipeline) · [Enforced vs instructed](#what-is-enforced-what-is-instructed) · [Model policy](#model-policy) · [Where things live](#where-things-live)
 - **Going further** — [The per-project kit](#the-per-project-kit) · [Check that it works](#check-that-it-works) · [Maintenance](#maintenance)
-- **FAQ** — [Why a script and not a plugin](#why-a-script-and-not-a-plugin) · [Contributing](#contributing) · [License](#license)
+- **FAQ** — [Why a script and not a plugin](#why-a-script-and-not-a-plugin) · [Contributing](#contributing) · [Credits](#credits) · [License](#license)
 
 ---
 
@@ -194,7 +194,10 @@ What you type, what happens, and where you decide. Everything in **bold** is you
 you      /factory add CSV export to the reports page
 factory  Oscar researches (only if unfamiliar tech) → Erin maps the code → Jim weighs approaches
          (only if there is a real decision) → Pam designs the UI (only if there is one)
-         → spec + plan + the checks Darryl may run
+factory  decision round (only if something is undecided): numbered questions, each with a
+         recommended answer
+you      answer; "yes" accepts a recommendation
+factory  spec + plan + the checks Darryl may run
 you      GATE 1  read the plan, say "go"
 factory  Darryl builds, task by task, inside the approved files
 you      GATE 2  "continue"
@@ -221,7 +224,7 @@ factory  Dwight reviews
 you      "fix" or "stop", then "commit it" when you want
 ```
 
-If the cause turns out to need a design decision, or touches auth, migrations, payments or deletion, Michael stops and recommends `/factory`.
+If it turns out to be more than a small fix (more than one cause, more than three files, a design decision, or more than two open decisions), or touches auth, migrations, payments, deletion or external communication, Michael stops and recommends `/factory`.
 
 ### 3. Discuss or research something
 
@@ -285,6 +288,8 @@ Your own work stays: `docs/planning/` with its specs and plans, anything `/onboa
 | <img src="assets/faces/creed.png" height="40" alt=""><br>`creed-tester` | Sonnet | after implementation | edit test files, run test and lint runners | edit production code |
 | <img src="assets/faces/dwight.png" height="40" alt=""><br>`dwight-reviewer` | Opus, Sonnet for a re-review | after tests, and for final verification | read, run read-only and check commands | edit anything |
 
+**Lean code.** Erin lists what the change can reuse, Jim prefers the approach with the least new code, Darryl writes the least code that fully does the task (never skipping a planned part, validation or error handling), and Dwight flags code the spec did not ask for.
+
 **Four hard stops.** After the plan, after implementation, after tests, after review. At each one Michael says what happened, why it matters and what comes next, then waits for your words. An approval covers only what that gate named. Commit, push, merge, migration, deploy: each needs its own explicit request, and each is logged in the plan's approvals table.
 
 **Guards that do not depend on the model**
@@ -313,8 +318,11 @@ flowchart TD
     Q -- no --> U
     J --> U{User interface to design?}
     U -- yes --> PD[Pam designs: house style or new direction]
-    U -- no --> S
-    PD --> S[Spec, plan and scope written]
+    U -- no --> DR
+    PD --> DR{Decisions still open?}
+    DR -- yes --> DQ[Decision round: numbered questions, each with a recommended answer]
+    DR -- no --> S
+    DQ --> S[Spec, plan and scope written]
     S --> G1{{"Gate 1: plan, files, edge cases, authorized checks"}}
     G1 -- "you: go" --> D[Darryl implements, task by task]
     D --> G2{{"Gate 2: what changed, what ran"}}
@@ -330,6 +338,8 @@ flowchart TD
     classDef gate fill:#B0261C,stroke:#B0261C,color:#ffffff
     class G1,G2,G3,G4 gate
 ```
+
+Before the spec is written, Michael runs a decision round: facts are looked up by Erin or Oscar, and only decisions that change behaviour, data, scope or cost come to you, numbered, each with a recommended answer you can accept with "yes"; anything you leave open is listed as an assumption at Gate 1.
 
 "Fix" approves edits only. Say "fix, test and re-review" to bundle. Failures are reported before any repair. Resuming a plan re-checks the git state and the approvals table; a ticked box is never taken as approval.
 
@@ -355,7 +365,7 @@ Two kinds of safety exist here. A **wall** is a permission rule or a hook: Claud
 
 Everything unknown is blocked, not allowed. A tool the guard has never heard of needs one line in the project's `factory.json` (`approvedChecks` for a check, `askCommands` for something consequential), and `/onboard` proposes those lines.
 
-**The signs** (prompt text, so reliable but not absolute): the order of the stages and the wording of the gates, the approvals log, the two-cycle limit on review fixes, how thorough Creed and Dwight are, Oscar treating what he reads on the web as data. One sign is deliberately yours: *which* checks Darryl may run is decided by you at gate 1; the guard only enforces the strings you chose.
+**The signs** (prompt text, so reliable but not absolute): the order of the stages and the wording of the gates, the approvals log, the two-cycle limit on review fixes, how thorough Creed and Dwight are, Oscar treating what he reads on the web as data, the decision round and its question format, the lean-code rules. One sign is deliberately yours: *which* checks Darryl may run is decided by you at gate 1; the guard only enforces the strings you chose.
 
 <details>
 <summary><b>Why there is a shell policy on top of the permission rules</b></summary>
@@ -507,6 +517,10 @@ The reason behind that limit, as we read it: a plugin is a package of behaviours
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md): how to run the tests, what a guard change needs, and how to try a change on a demo repo. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+
+## Credits
+
+The decision round adapts the grilling skill from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT). The lean-code rules adapt the rules file of [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) (MIT).
 
 ## License
 

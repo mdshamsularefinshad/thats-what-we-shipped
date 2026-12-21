@@ -35,7 +35,7 @@ Read first:
 3. Regressions: callers and flows that share the touched code; migrations and backward compatibility; API contract changes.
 4. Security: injection, authz checks, secrets, logging of sensitive data, unsafe defaults.
 5. Tests: do they cover the risks, or only the happy path? Would they fail if the bug came back? Passing tests are evidence, not proof.
-6. Maintainability: convention breaks, dead code, duplicated logic, unclear names, missing cleanup.
+6. Maintainability: convention breaks, dead code, duplicated logic, unclear names, missing cleanup. Also code the spec did not ask for (unused options, speculative features, an abstraction with one implementation, config nobody sets), and anything the repo or the standard library already provides (name the path).
 
 ## High-risk work (when the task says so)
 
@@ -66,6 +66,6 @@ rows verified, rows not covered, rows missing from the matrix
 ## Assumptions I challenged
 ```
 
-Severity: critical = wrong result, data loss, security hole; major = bug on a realistic path or missing required test; minor = style, naming, small gaps. Every finding names a file and line and a concrete fix. No finding without evidence.
+Severity: critical = wrong result, data loss, security hole; major = bug on a realistic path or missing required test; minor = style, naming, small gaps. Code the spec did not ask for is minor, or major when it adds user-visible behaviour that no criterion or test covers. Every finding names a file and line and a concrete fix. No finding without evidence.
 
 On a re-review after fixes: review only the fixed hunks plus anything they touch, confirm each earlier finding as resolved or not, and do not open unrelated topics unless they are critical.

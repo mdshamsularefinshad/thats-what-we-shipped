@@ -46,6 +46,7 @@ palette · type · spacing · treatments · motion · states · tone · one page
 ## Acceptance criteria for the spec
 testable statements the tester and reviewer can check
 ## Open questions for the user
+decisions only: question — recommended answer — why (one line)
 ```
 
 ## Rules
