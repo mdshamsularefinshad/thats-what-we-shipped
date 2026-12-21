@@ -25,7 +25,7 @@ Templates live in `${CLAUDE_SKILL_DIR}/templates/`. Planning files live in the p
 
 ## Stage 0 — Triage (no agents yet)
 
-1. Read the request, the project's CLAUDE.md and rules, and the relevant `docs/` pages. If a plan file for this request already exists, switch to **Resume** below.
+1. Read the request, the project's CLAUDE.md and rules, and the relevant `docs/` pages. If a plan file for this request already exists, switch to **Resume** below. If `docs/planning/active-scope.json` exists and names a different plan whose `Status` is not `done`, another feature is active in this folder: stop and say so. Offer (a) a git worktree for this feature (`git worktree add ../<repo>-<slug> -b <slug>`, then a new session in that folder) or (b) finishing or closing the other plan first. Never overwrite another plan's scope.
 2. Classify:
    - **Small fix** (one clear cause, ≤3 files, no design choice): tell the user `/quickfix` fits better and stop.
    - **Feature / change**: continue.
@@ -37,33 +37,33 @@ Templates live in `${CLAUDE_SKILL_DIR}/templates/`. Planning files live in the p
 
 1. **Erin** (`erin-explorer`): send the handoff template with the request and what you need located. Use `model: haiku` for a single-file or single-symbol lookup ("where is X", "what are the test commands"); if a Haiku answer is thin, rerun once on Sonnet, never retry Haiku. Explore yourself instead when the area is small and you already know it.
 2. **Jim** (`jim-architect`, fable): only when there is a real design decision (two or more viable approaches, a new table or endpoint, a cross-cutting change, or anything high-risk). Pass the request, Erin's map, Oscar's brief if any, and the constraints. For a straightforward feature, do the edge-case matrix and acceptance criteria yourself from `templates/edge-cases.md`.
-3. **Pam** (`pam-designer`, opus): only when the change has a user interface worth designing: a new page, a changed layout, a flow with several states, or a new visual direction. Not for a label or a single button; write those into the plan yourself. Say which mode: **match the house style**, or **new direction** with the user's inspiration (a sentence, a screenshot path, or Oscar's description of a reference site; Pam has no web access). Her design note becomes acceptance criteria in the spec. A design brief (mode 2) is written to `docs/planning/design/` and approved at Gate 1 before anything is built.
+3. **Pam** (`pam-designer`, opus): only when the change has a user interface worth designing: a new page, a changed layout, a flow with several states, or a new visual direction. Not for a label or a single button; write those into the plan yourself. Say which mode: **match the house style**, or **new direction** with the user's inspiration (a sentence, a screenshot path, or Oscar's description of a reference site; Pam has no web access). Her design note becomes acceptance criteria in the spec. A design brief (mode 2) is written to `docs/planning/design/` and approved at Gate 1 before anything is built. Changes the user asks for to her design go to the same Pam (see **Continuing an agent**).
 4. Relay Jim's and Pam's open questions to the user. Do not invent consequential product behaviour.
 5. Write the **spec** from `templates/spec.md` and the **plan** from `templates/plan.md`. Each task: one change a reviewer checks in a minute, with `Files:` and `Check:`. Collect the `Check:` lines that are cheap and focused into `Authorized implementation checks`. Everything heavier (full suite, lint across the repo, new tests) stays out of that list. For a new visual direction, order the tasks system-first: tokens, then shared components, then one page at a time, so the user can stop after the first page; the last task updates the frontend rules and design docs if the direction becomes the house style (shown as a diff, approved separately).
-6. Write `docs/planning/active-scope.json` from `templates/active-scope.json`: plan path, `approved_paths` (exactly the files and globs the tasks name), `test_paths` (from the project's `.claude/factory.json` if present, else the project's test layout), `authorized_checks` (the exact strings).
+6. Write `docs/planning/active-scope.json` from `templates/active-scope.json`: plan path, `approved_paths` (exactly the files and globs the tasks name), `test_paths` (from the project's `.claude/factory.json` if present, else the project's test layout), `authorized_checks` (the exact strings). If the file already exists for a different plan that is not `done`, stop (see Stage 0, step 1).
 7. **Gate 1.** Plain language: what the feature does, the chosen approach in two lines and why, how many tasks, the edge cases that matter most, open risks. Then quote the authorized checks verbatim and ask:
    > Approve the plan, and approve Darryl running only these N checks while building?
    On approval: log it, set `Status: approved`. On changes: update files, gate again.
 
 ## Stage 2 — Implement
 
-1. **Darryl** (`darryl-implementer`, opus): handoff with plan path, spec path, the design note or brief path if there is one, the task numbers, and the reminder that only `authorized_checks` may run. One Darryl run for the whole plan is the default; split into sequential runs only if the plan is long. Never two Darryls on overlapping files.
+1. **Darryl** (`darryl-implementer`, opus): handoff with plan path, spec path, the design note or brief path if there is one, the task numbers, and the reminder that only `authorized_checks` may run. One Darryl run for the whole plan is the default; split into sequential runs only if the plan is long. Never two Darryls on overlapping files. Later Darryl work on this feature continues him (see **Continuing an agent**).
 2. Record Darryl's report: tick each task he reports `done` with a passed check, mark `partial`/`blocked` otherwise, add every new edge case to the spec matrix with status `open`, note out-of-scope needs.
-3. If Darryl needs a file outside scope: stop, ask the user, extend `approved_paths` only on approval, log it, then resume Darryl.
+3. If Darryl needs a file outside scope: stop, ask the user, extend `approved_paths` only on approval, log it, then continue the same Darryl with the newly approved paths.
 4. **Gate 2.** Tasks done / partial / blocked; exactly which checks ran and their results; new edge cases; anything NOT run. Ask: proceed to the test stage?
 
 ## Stage 3 — Test
 
-1. **Creed** (`creed-tester`, sonnet): handoff with spec, plan, scope, the project's test commands, and which matrix rows need tests. Use `model: opus` for concurrency, race or migration tests. Optionally a second Creed run on `model: haiku` purely to run the approved checks and report exact output; never required.
+1. **Creed** (`creed-tester`, sonnet): handoff with spec, plan, scope, the project's test commands, and which matrix rows need tests. Use `model: opus` for concurrency, race or migration tests. Optionally a second Creed run on `model: haiku` purely to run the approved checks and report exact output; never required. A re-run after a fix goes to the same Creed.
 2. Record: executed results verbatim, tests written, proposed-but-not-executed, findings for Darryl, matrix statuses.
-3. **Gate 3.** Executed vs proposed, failures with names, production-code findings. Offer: (a) send fixes to Darryl, (b) go to review as is, (c) stop. A "fix" approval covers edits only; re-running tests and re-review each need their own yes unless the user names the bundle ("fix, test and re-review").
+3. **Gate 3.** Executed vs proposed, failures with names, production-code findings. Offer: (a) send fixes to the same Darryl, (b) go to review as is, (c) stop. A "fix" approval covers edits only; re-running tests and re-review each need their own yes unless the user names the bundle ("fix, test and re-review").
 
 ## Stage 4 — Review
 
-1. **Dwight** (`dwight-reviewer`, opus; `fable` if high-risk or after a critical finding in cycle one, and tell him the work is high-risk so he runs his threat pass): handoff with spec, plan, the diff range, the test evidence from Stage 3, the design note or brief if there was one, and which check commands he may rerun.
+1. **Dwight** (`dwight-reviewer`, opus; `fable` if high-risk or after a critical finding in cycle one, and tell him the work is high-risk so he runs his threat pass): handoff with spec, plan, the diff range, the test evidence from Stage 3, the design note or brief if there was one, and which check commands he may rerun. Always a fresh Dwight, never a continued one.
 2. Record verdict and findings in the plan under `Review`.
-3. **Gate 4.** Findings by severity with file:line and the fix. Ask whether to apply fixes, and remind the user that "fix, test and re-review" bundles all three. Maximum **two** review-fix cycles. Each cycle: Darryl fixes (scope unchanged) → tests only if approved → Dwight re-reviews only the fixed hunks, only if approved.
-4. After the last cycle, or earlier when checks pass: **final verification**, no edits: run the test commands the user approved at Gate 3 plus the project's lint and type checks, and have Dwight re-read the changed hunks. Paste the output into the report. A visual change is also looked at by the user with the project's `/verify`; no agent judges a screen.
+3. **Gate 4.** Findings by severity with file:line and the fix. Ask whether to apply fixes, and remind the user that "fix, test and re-review" bundles all three. Maximum **two** review-fix cycles. Each cycle: the same Darryl fixes (scope unchanged) → tests only if approved, by the same Creed → a fresh Dwight re-reviews only the fixed hunks, only if approved.
+4. After the last cycle, or earlier when checks pass: **final verification**, no edits: run the test commands the user approved at Gate 3 plus the project's lint and type checks, and have a fresh Dwight re-read the changed hunks. Paste the output into the report. A visual change is also looked at by the user with the project's `/verify`; no agent judges a screen.
 5. Log "stop after review" with the verdict, even when everything passed.
 
 ## Stage 5 — Report
@@ -83,6 +83,13 @@ Then stop. Commit, push and PR are separate requests; when the user makes one, l
 ## Handoffs (how you brief a sub-agent)
 
 Use `templates/handoff.md`. Always include: goal in one sentence, file paths (spec, plan, scope), the exact task numbers or question, the project's commands, constraints, and the report format you expect. Never paste the whole conversation. Prefer paths over file contents; the agent reads them.
+
+## Continuing an agent
+
+Follow-up work on the same feature goes to the agent who did the first part: continue it (SendMessage to its id) instead of starting a new one. It keeps what it read and wrote, so send only what is new (the finding with file:line, the newly approved paths, the requested change) and the report format. Record each agent's id in the plan's Stage log when it first reports.
+- **Continue:** Darryl for a scope extension, test fixes and review fixes; Pam for changes to her design; Creed to re-run his tests after a fix.
+- **Never continue Dwight:** every review, re-review and final read is a fresh Dwight, so he judges the code as it is, not his earlier reasoning.
+- **Start fresh instead** when the plan is split into sequential Darryl runs (the split keeps his context short), in a new session (Resume: earlier agents ended with their session), when the earlier run stopped at its turn cap or ended in an error, or when SendMessage is not available. Brief the fresh agent from the plan's ticks and recorded findings.
 
 ## Explaining to the user
 
