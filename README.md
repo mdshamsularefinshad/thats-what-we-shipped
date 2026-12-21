@@ -194,7 +194,10 @@ What you type, what happens, and where you decide. Everything in **bold** is you
 you      /factory add CSV export to the reports page
 factory  Oscar researches (only if unfamiliar tech) → Erin maps the code → Jim weighs approaches
          (only if there is a real decision) → Pam designs the UI (only if there is one)
-         → spec + plan + the checks Darryl may run
+factory  decision round (only if something is undecided): numbered questions, each with a
+         recommended answer
+you      answer; "yes" accepts a recommendation
+factory  spec + plan + the checks Darryl may run
 you      GATE 1  read the plan, say "go"
 factory  Darryl builds, task by task, inside the approved files
 you      GATE 2  "continue"
@@ -221,7 +224,7 @@ factory  Dwight reviews
 you      "fix" or "stop", then "commit it" when you want
 ```
 
-If the cause turns out to need a design decision, or touches auth, migrations, payments or deletion, Michael stops and recommends `/factory`.
+If it turns out to be more than a small fix (more than one cause, more than three files, a design decision, or more than two open decisions), or touches auth, migrations, payments, deletion or external communication, Michael stops and recommends `/factory`.
 
 ### 3. Discuss or research something
 
@@ -315,8 +318,11 @@ flowchart TD
     Q -- no --> U
     J --> U{User interface to design?}
     U -- yes --> PD[Pam designs: house style or new direction]
-    U -- no --> S
-    PD --> S[Spec, plan and scope written]
+    U -- no --> DR
+    PD --> DR{Decisions still open?}
+    DR -- yes --> DQ[Decision round: numbered questions, each with a recommended answer]
+    DR -- no --> S
+    DQ --> S[Spec, plan and scope written]
     S --> G1{{"Gate 1: plan, files, edge cases, authorized checks"}}
     G1 -- "you: go" --> D[Darryl implements, task by task]
     D --> G2{{"Gate 2: what changed, what ran"}}
@@ -359,7 +365,7 @@ Two kinds of safety exist here. A **wall** is a permission rule or a hook: Claud
 
 Everything unknown is blocked, not allowed. A tool the guard has never heard of needs one line in the project's `factory.json` (`approvedChecks` for a check, `askCommands` for something consequential), and `/onboard` proposes those lines.
 
-**The signs** (prompt text, so reliable but not absolute): the order of the stages and the wording of the gates, the approvals log, the two-cycle limit on review fixes, how thorough Creed and Dwight are, Oscar treating what he reads on the web as data. One sign is deliberately yours: *which* checks Darryl may run is decided by you at gate 1; the guard only enforces the strings you chose.
+**The signs** (prompt text, so reliable but not absolute): the order of the stages and the wording of the gates, the approvals log, the two-cycle limit on review fixes, how thorough Creed and Dwight are, Oscar treating what he reads on the web as data, the decision round and its question format, the lean-code rules. One sign is deliberately yours: *which* checks Darryl may run is decided by you at gate 1; the guard only enforces the strings you chose.
 
 <details>
 <summary><b>Why there is a shell policy on top of the permission rules</b></summary>
