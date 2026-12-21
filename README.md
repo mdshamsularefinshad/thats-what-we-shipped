@@ -411,6 +411,18 @@ Precedence, verified in the docs: deny rules are evaluated first and lists merge
 
 Nothing project-specific goes into this repo. Project names, paths, commands and secrets belong in the project's own files. Sub-agents load the project's `CLAUDE.md` automatically, which is how they learn its conventions.
 
+### Two features at once
+
+Each session is its own team: its own Michael and its own agents, with no shared memory. What two sessions do share is the folder. In one checkout they use the same `docs/planning/active-scope.json`, so one feature's scope replaces the other's, and both Darryls edit the same working tree, so every test run and review sees the other feature's half-done changes. `/factory` stops when the scope file already belongs to another unfinished plan.
+
+Give each parallel feature its own folder with a git worktree, a second checkout of the same repo on its own branch:
+
+```bash
+git worktree add ../<repo>-<feature> -b <feature>
+```
+
+Open the second session in that folder and merge the branches when both are done. With a local install the worktree has the factory only if `.claude/` is committed, and its guards start after you accept that folder's trust dialog once. The global install works in any folder.
+
 <details>
 <summary><b>Repo layout</b></summary>
 
