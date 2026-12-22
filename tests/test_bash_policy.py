@@ -38,6 +38,9 @@ class SecretFiles(unittest.TestCase):
         # wrappers, shells and globs
         "sh -c 'cat .env'", "bash -c \"ls && cat .env\"", "eval 'cat .env'", "env cat .env", "nice -n 5 cat .env",
         "time cat .env", "cat .e*", "cat .en?", "cat id_*", "cat keys/*.pem", "FOO=1 cat .env",
+        # RTK subcommands that run another command
+        "rtk bypass cat .env", "rtk err cat .env", 'rtk run "cat .env"', 'rtk run -c "cat .env"',
+        "rtk err 'cat .env'", "rtk proxy 'cat .env'", "rtk bypass 'cat .env'", "/opt/homebrew/bin/rtk read .env",
     ]
     ALLOW = [
         "cat .env.example", "rtk read .env.example", "cat .env.sample", "cat config/.env.template",
@@ -85,6 +88,15 @@ class ConsequentialCommands(unittest.TestCase):
         "sh -c 'git commit -m x'", "bash -c \"git push origin main\"", "eval 'git push'", "nice git push", "time git push",
         "env GIT_AUTHOR_NAME=a git commit -m x", "git -C . commit -m x", "git -c user.name=a commit -m x",
         "git --git-dir=.git push", "sudo docker push repo/img",
+        # RTK subcommands that run another command, RTK global flags, nesting and rtk run (sh -c)
+        "rtk proxy git push", "rtk err git push", "rtk test git push", "rtk summary git push", "rtk run git push",
+        "rtk bypass git push", "rtk -v proxy git push", "rtk --ultra-compact git push", "rtk -u git push",
+        "rtk --skip-env git push", "rtk -vv err --skip-env git push", "rtk bypass git commit -m x",
+        "rtk proxy rtk bypass git push", "rtk err env X=1 git push", 'rtk run "git push"', 'rtk run -c "git push"',
+        'rtk run --command="git push"',
+        "rtk err 'git push'", "rtk test 'git push'", "rtk summary 'git push'", "rtk proxy 'git push'",
+        "rtk bypass 'git push'", "rtk err 'true && git push'", "/opt/homebrew/bin/rtk git push",
+        "/opt/homebrew/bin/rtk bypass git push",
     ]
     NONE = [
         "git status", "git diff", "git log --oneline", "rtk git status", "git commit --help | head -1" if False else "git show HEAD",
@@ -97,6 +109,8 @@ class ConsequentialCommands(unittest.TestCase):
         "flyway info", "liquibase status", "helm list", "pulumi preview", "cdk diff", "vercel ls", "fly status",
         "bundle exec rspec", "bundle exec rails db:migrate:status", "poetry run pytest -q", "uv run ruff check .",
         "npx typeorm migration:show", "sh -c 'git status'", "git -C . status", "time pytest -q",
+        "rtk bypass git log -3", "rtk err pytest -q", "rtk test cargo test", "rtk summary ls", 'rtk run "git status"',
+        "rtk err 'pytest -q'", "rtk proxy 'git status'", "rtk git log --grep 'git push'",
     ]
 
     def test_ask(self):

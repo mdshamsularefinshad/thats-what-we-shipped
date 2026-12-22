@@ -113,11 +113,21 @@ def split_segments(tokens: list[str]) -> list[list[str]]:
     return [seg for seg in segments if seg]
 
 
-# Unwrap `rtk ...` / `rtk proxy ...` so the real command underneath gets checked.
+# RTK subcommands that run the rest of the line as a command; `rtk run` (sh -c) stays blocked like sh -c.
+RTK_RUNS_COMMAND = {"proxy", "bypass", "err", "test", "summary"}
+
+
+# Unwrap `rtk ...`, `rtk proxy|bypass|err|test|summary ...` and RTK's flags so the real command gets checked.
 def strip_rtk(seg: list[str]) -> list[str]:
-    """`rtk <cmd>` and `rtk proxy <cmd>` wrap a command to save tokens; judge the wrapped command."""
-    if seg and seg[0] == "rtk":
-        return seg[2:] if len(seg) > 1 and seg[1] == "proxy" else seg[1:]
+    """`rtk [flags] <cmd>` and the subcommands that run another command; judge the wrapped command."""
+    while seg and seg[0] == "rtk":
+        seg = seg[1:]
+        while seg and seg[0].startswith("-"):
+            seg = seg[1:]  # RTK's global flags: -v, --ultra-compact, --skip-env
+        if seg and seg[0] in RTK_RUNS_COMMAND:
+            seg = seg[1:]
+            while seg and seg[0].startswith("-"):
+                seg = seg[1:]  # the subcommand's own flags
     return seg
 
 
