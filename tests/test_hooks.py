@@ -92,6 +92,8 @@ class BashGuardReviewerAndTester(ProjectDir):
         "cd frontend && npx eslint src/App.tsx",
         "rtk git status",
         "rtk proxy git diff",
+        "rtk bypass git log -3",
+        "rtk err pytest -q",
         "PYTHONPATH=. .venv/bin/python -m pytest tests -q",
         "alembic heads",
         "find . -name '*.py' | wc -l",
@@ -167,6 +169,9 @@ class BashGuardReviewerAndTester(ProjectDir):
         "mkdir newdir",
         "make test",
         "env FOO=1 rm x",
+        "rtk bypass rm -rf x",
+        "rtk err git push",
+        'rtk run "git log"',
         "cat a\nrm b",
     ]
 

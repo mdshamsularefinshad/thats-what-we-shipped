@@ -109,6 +109,8 @@ SECRET_SUFFIXES = (".pem", ".p12", ".pfx", ".jks", ".keystore")
 # `npx prisma ...`, `bundle exec rails ...`, `poetry run alembic ...` → judge the tool they start
 RUNNER_WRAPPERS = {"npx", "pnpx", "bunx", "pnpm", "yarn", "bun", "bundle", "poetry", "uv", "pipenv", "pdm"}
 RUNNER_FLAGS = {"--yes", "-y", "--no", "--no-install", "exec", "dlx", "x", "run"}
+# RTK subcommands that run the rest of the line as a command (`rtk run` goes through sh -c, handled apart)
+RTK_RUNS_COMMAND = {"proxy", "bypass", "err", "test", "summary"}
 
 
 # Split a command into shell words, keeping && || | ; as separate tokens.
@@ -132,31 +134,51 @@ def segments(command: str) -> list[list[str]]:
     return [s for s in out if s]
 
 
-# rtk <cmd> / rtk proxy <cmd> → <cmd>; rtk read <file> → cat <file>; npx <tool> → <tool>;
-# nice/time/env/sudo <cmd> → <cmd>.
+# rtk [flags] <cmd> / rtk proxy|bypass|err|test|summary <cmd> → <cmd>; rtk read <file> → cat <file>;
+# rtk run <cmd> → sh -c '<cmd>'; npx <tool> → <tool>; nice/time/env/sudo <cmd> → <cmd>. Repeated until
+# nothing changes, so nested wrappers (`rtk proxy rtk bypass git push`, `rtk err env X=1 git push`) open up too.
 def unwrap(seg: list[str]) -> list[str]:
-    while seg and (os.path.basename(seg[0]) in PREFIX_WORDS or re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", seg[0])):
-        word = os.path.basename(seg[0])
-        seg = seg[1:]
-        if word == "nice" and seg[:1] == ["-n"]:
-            seg = seg[2:]
-        while seg and seg[0].startswith("-") and word in ("env", "nice", "sudo", "doas", "nohup", "time"):
-            seg = seg[1:]  # flags of the prefix word itself
-    if seg and seg[0] == "rtk":
-        if len(seg) > 1 and seg[1] == "proxy":
-            seg = seg[2:]
-        elif len(seg) > 1 and seg[1] == "read":
-            seg = ["cat"] + seg[2:]
-        else:
+    while True:
+        before = seg
+        while seg and (os.path.basename(seg[0]) in PREFIX_WORDS or re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", seg[0])):
+            word = os.path.basename(seg[0])
             seg = seg[1:]
-    if seg and os.path.basename(seg[0]) in RUNNER_WRAPPERS:
-        rest = seg[1:]
-        while rest and rest[0] in RUNNER_FLAGS:
-            rest = rest[1:]
-        target = os.path.basename(rest[0]) if rest else ""
-        if target in {p[0] for p, _subs in CONSEQUENTIAL} or re.fullmatch(r"python(3(\.\d+)?)?", target):
-            seg = rest
-    return seg
+            if word == "nice" and seg[:1] == ["-n"]:
+                seg = seg[2:]
+            while seg and seg[0].startswith("-") and word in ("env", "nice", "sudo", "doas", "nohup", "time"):
+                seg = seg[1:]  # flags of the prefix word itself
+        if seg and os.path.basename(seg[0]) == "rtk":
+            seg = seg[1:]
+            while seg and seg[0].startswith("-"):
+                seg = seg[1:]  # RTK's global flags: -v, --ultra-compact, --skip-env
+            if seg[:1] == ["read"]:
+                seg = ["cat"] + seg[1:]
+            elif seg[:1] == ["run"]:
+                words: list[str] = []
+                for tok in seg[1:]:
+                    if words or not tok.startswith("-"):
+                        words.append(tok)
+                    elif tok.startswith("--command="):
+                        words.append(tok[len("--command="):])
+                    elif tok.startswith("-c") and len(tok) > 2:
+                        words.append(tok[2:])  # -c'<cmd>' written as one word
+                    # any other leading word is a flag of `rtk run` itself, including -c / --command
+                seg = ["sh", "-c", " ".join(words)]
+            elif seg[:1] and seg[0] in RTK_RUNS_COMMAND:
+                seg = seg[1:]
+                while seg and seg[0].startswith("-"):
+                    seg = seg[1:]  # the subcommand's own flags
+                if seg and re.search(r"[\s;&|<>`$()]", seg[0]):
+                    seg = ["sh", "-c", " ".join(seg)]  # one quoted word holds a whole command: RTK runs it in a shell
+        if seg and os.path.basename(seg[0]) in RUNNER_WRAPPERS:
+            rest = seg[1:]
+            while rest and rest[0] in RUNNER_FLAGS:
+                rest = rest[1:]
+            target = os.path.basename(rest[0]) if rest else ""
+            if target in {p[0] for p, _subs in CONSEQUENTIAL} or re.fullmatch(r"python(3(\.\d+)?)?", target):
+                seg = rest
+        if seg == before:
+            return seg
 
 
 # `sh -c '<cmd>'` and `eval '<cmd>'` carry a whole command inside one word: open it up.
