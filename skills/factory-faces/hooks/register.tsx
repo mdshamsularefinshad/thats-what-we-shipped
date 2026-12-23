@@ -1,0 +1,162 @@
+import { atom, read, update } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
+
+import type { Run } from '../types'
+
+const TEAM: Record<string, { name: string; role: string }> = {
+  'erin-explorer': { name: 'Erin', role: 'explorer' },
+  'oscar-researcher': { name: 'Oscar', role: 'researcher' },
+  'jim-architect': { name: 'Jim', role: 'architect' },
+  'pam-designer': { name: 'Pam', role: 'designer' },
+  'darryl-implementer': { name: 'Darryl', role: 'implementer' },
+  'creed-tester': { name: 'Creed', role: 'tester' },
+  'dwight-reviewer': { name: 'Dwight', role: 'reviewer' },
+}
+
+const LABEL = {
+  working: { mark: '●', text: 'Working', color: 'warning' },
+  done: { mark: '✓', text: 'Done', color: 'success' },
+  failed: { mark: '✕', text: 'Failed', color: 'error' },
+  stopped: { mark: '■', text: 'Stopped', color: 'inactive' },
+} as const
+
+const runs = atom({ plugin: 'factory-faces', key: 'runs' } as const, {}, {
+  shape: 'runs-1',
+})
+
+const clip = (text: string, max: number) =>
+  text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text
+
+// The first two lines of a report that say something: no headings, tables or fences.
+export const findingsOf = (report: string): string[] =>
+  report
+    .split('\n')
+    .map(line => line.trim())
+    .filter(line => line !== '' && !/^(#|\||```|-{3,}$)/.test(line))
+    .map(line => line.replace(/^([-*]|\d+\.)\s+/, '').replace(/\*\*|`/g, ''))
+    .slice(0, 2)
+    .map(line => clip(line, 160))
+
+const pictures = new Map<string, string>()
+
+// Each face is read from the mod's own folder once.
+const pictureOf = async ($: EngineInterface, face: string): Promise<string> => {
+  const known = pictures.get(face)
+
+  if (known !== undefined) {
+    return known
+  }
+
+  const { base64: png } = await $.fs.read(`${$.plugin.root}/faces/${face}.png`, { as: 'bytes' })
+  pictures.set(face, png)
+
+  return png
+}
+
+export const register: Register = on => {
+  on('agent.spawn', async ($, e, next) => {
+    const id = e.tool_use_id
+
+    if (!(e.subagentType in TEAM) || id === '') {
+      return next(e)
+    }
+
+    const run: Run = {
+      agentId: e.resume?.agentId ?? '',
+      member: e.subagentType,
+      task: clip(e.description, 120),
+      status: 'working',
+      findings: [],
+    }
+    await update($, runs, all => ({ ...all, [id]: run }))
+    const started = await next(e)
+    const isRefused = started.deny !== undefined
+    await update($, runs, all => {
+      const now = all[id] ?? run
+
+      return {
+        ...all,
+        [id]: isRefused
+          ? { ...now, status: 'failed' as const }
+          : { ...now, agentId: started.agentId ?? now.agentId },
+      }
+    })
+
+    return started
+  })
+
+  on('agent.report', async ($, e, next) => {
+    if (e.subagentType in TEAM) {
+      const status: Run['status'] = e.status === 'completed' ? 'done' : e.status
+      const findings = findingsOf(e.text)
+      await update($, runs, all => {
+        const id = Object.keys(all)
+          .reverse()
+          .find(key => all[key]?.agentId === e.agentId)
+        const run = id === undefined ? undefined : all[id]
+
+        return id === undefined || run === undefined
+          ? all
+          : { ...all, [id]: { ...run, status, findings } }
+      })
+    }
+
+    return next(e)
+  })
+
+  on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
+    if (!e.props.isFirstOfReply || e.props.text.trim() === '') {
+      return next(e)
+    }
+
+    const { Box, Image, Text } = $.ui.resolve(e)
+    const hasPictures = e.surface === 'desktop' || e.surface === 'terminal'
+    const png = hasPictures ? await pictureOf($, 'michael') : ''
+
+    return (
+      <Box flexDirection="column" gap="xs">
+        <Box gap="sm" alignItems="center">
+          {png !== '' && <Image source={{ png }} columns={5} rows={2} alt=" " />}
+          <Text weight="semibold">Michael</Text>
+        </Box>
+        {await next(e)}
+      </Box>
+    )
+  })
+
+  on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
+    const run = (await read($, runs))[e.props.tool_use_id]
+    const member = TEAM[run?.member ?? '']
+
+    if (run === undefined || member === undefined) {
+      return next(e)
+    }
+
+    const { Box, Image, Text } = $.ui.resolve(e)
+    const hasPictures = e.surface === 'desktop' || e.surface === 'terminal'
+    const png = hasPictures
+      ? await pictureOf($, member.name.toLowerCase())
+      : ''
+    const label = LABEL[run.status]
+    const lines = run.findings.length > 0 ? run.findings : [run.task]
+
+    return (
+      <Box flexDirection="column" gap="xs">
+        <Box borderStyle="round" borderColor="promptBorder" paddingX={2.25} paddingY={1} columnGap={2.25} alignItems="center">
+          {png !== '' && <Image source={{ png }} columns={5} rows={3} alt=" " />}
+          <Box flexDirection="column" flexGrow={1} flexShrink={1} rowGap={0.25}>
+            <Box gap="sm" alignItems="center">
+              <Text weight="semibold">{member.name}</Text>
+              <Text size="footnote" dimColor>{member.role}</Text>
+              <Text size="footnote" dimColor>
+                <Text color={label.color}>{label.mark}</Text> {label.text}
+              </Text>
+            </Box>
+            {lines.map(line => <Text size="footnote" dimColor wrap="truncate-end">{line}</Text>)}
+          </Box>
+        </Box>
+        {await next(e)}
+      </Box>
+    )
+  })
+}

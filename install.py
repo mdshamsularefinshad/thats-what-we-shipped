@@ -66,6 +66,7 @@ IMPORT_LINES = {"global": "@michael.md", "local": "@.claude/michael.md"}  # rela
 HOME_PREFIX = "$HOME/.claude"
 LOCAL_PREFIX = "$CLAUDE_PROJECT_DIR/.claude"
 BACKUP_SUFFIX = ".pre-factory"
+FACES_META = os.path.join("skills", "factory-faces", ".claude-plugin")  # Claude Code generates types/ in here
 
 
 @dataclass
@@ -148,7 +149,9 @@ def planned_copies(target: Target) -> list[tuple[str, str]]:
     pairs = []
     for sub in COPY_DIRS:
         root = os.path.join(REPO, sub)
-        for dirpath, _dirs, files in os.walk(root):
+        for dirpath, dirs, files in os.walk(root):
+            if os.path.relpath(dirpath, REPO) == FACES_META and "types" in dirs:
+                dirs.remove("types")
             for name in sorted(files):
                 if name.startswith(".") or name.endswith(".pyc"):
                     continue
@@ -158,16 +161,16 @@ def planned_copies(target: Target) -> list[tuple[str, str]]:
     return pairs
 
 
-def render(src: str, target: Target) -> str:
-    """File content as it should land in `target`."""
-    with open(src, encoding="utf-8") as fh:
-        text = fh.read()
+def render(src: str, target: Target) -> bytes:
+    """File content as it should land in `target`; bytes, because the faces are pictures."""
+    content = read_bytes(src)
     rel = os.path.relpath(src, REPO)
     if rel == "CLAUDE.md":  # the rules file never carries imports of its own
-        text = "".join(line for line in text.splitlines(True) if not line.startswith("@")).lstrip("\n")
+        lines = content.decode("utf-8").splitlines(True)
+        content = "".join(line for line in lines if not line.startswith("@")).lstrip("\n").encode("utf-8")
     if target.kind == "local" and rel.startswith("agents" + os.sep):
-        text = text.replace(HOME_PREFIX, LOCAL_PREFIX)
-    return text
+        content = content.decode("utf-8").replace(HOME_PREFIX, LOCAL_PREFIX).encode("utf-8")
+    return content
 
 
 def fragment_for(target: Target) -> dict:
@@ -183,6 +186,11 @@ def fragment_for(target: Target) -> dict:
 
 def read_text(path: str) -> str:
     with open(path, encoding="utf-8") as fh:
+        return fh.read()
+
+
+def read_bytes(path: str) -> bytes:
+    with open(path, "rb") as fh:
         return fh.read()
 
 
@@ -254,12 +262,12 @@ def install(target: Target, dry_run: bool) -> None:
     print(f"{'Would copy' if dry_run else 'Copying'} {len(pairs)} files into {target.claude_dir}")
     for src, dst in pairs:
         content = render(src, target)
-        state = "new" if not os.path.exists(dst) else ("same" if read_text(dst) == content else "update")
+        state = "new" if not os.path.exists(dst) else ("same" if read_bytes(dst) == content else "update")
         print(f"  [{state:6}] {os.path.relpath(dst, target.claude_dir)}")
         if dry_run:
             continue
         os.makedirs(os.path.dirname(dst), exist_ok=True)
-        with open(dst, "w", encoding="utf-8") as fh:
+        with open(dst, "wb") as fh:
             fh.write(content)
         if dst.startswith(os.path.join(target.claude_dir, "hooks")):
             os.chmod(dst, os.stat(dst).st_mode | stat.S_IXUSR)
@@ -320,7 +328,7 @@ def check(target: Target) -> int:
         if not os.path.exists(dst):
             print(f"  missing : {os.path.relpath(dst, target.claude_dir)}")
             drift += 1
-        elif read_text(dst) != render(src, target):
+        elif read_bytes(dst) != render(src, target):
             print(f"  differs : {os.path.relpath(dst, target.claude_dir)}")
             drift += 1
     if import_state(target) != "same":
@@ -350,6 +358,9 @@ def uninstall(target: Target) -> None:
         if os.path.exists(path):
             os.remove(path)
             print(f"  removed {os.path.relpath(path, target.claude_dir)}")
+    meta = os.path.join(target.claude_dir, FACES_META)
+    if os.path.join(meta, "plugin.json") in manifest.get("files", []):  # only when this install put the mod there
+        shutil.rmtree(os.path.join(meta, "types"), ignore_errors=True)
     for sub in COPY_DIRS:
         for dirpath, _dirs, _files in os.walk(os.path.join(target.claude_dir, sub), topdown=False):
             if not os.listdir(dirpath):  # re-check: the walk's lists predate the removals above

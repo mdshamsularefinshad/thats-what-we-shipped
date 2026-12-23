@@ -140,7 +140,7 @@ python3 install.py --dry-run                   # show what would change, write n
 
 What the installer does, in both cases:
 
-- Copies the agents, skills and hooks. Merges the permission rules into the settings file, keeping everything you already had; your model and plugin choices are never touched. Writes the working rules to `michael.md` next to your `CLAUDE.md` and appends one import line to it (`@michael.md` globally, `@.claude/michael.md` in a repo). Your own `CLAUDE.md` content stays exactly as it was.
+- Copies the agents, skills, hooks and the [faces in the chat](#faces-in-the-chat). Merges the permission rules into the settings file, keeping everything you already had; your model and plugin choices are never touched. Writes the working rules to `michael.md` next to your `CLAUDE.md` and appends one import line to it (`@michael.md` globally, `@.claude/michael.md` in a repo). Your own `CLAUDE.md` content stays exactly as it was.
 - Backs up `settings.json` and `CLAUDE.md` once as `*.pre-factory`.
 - Writes a receipt, `.factory-manifest.json`, listing every file it owns. Uninstall uses it.
 - Running it again updates in place. Running it twice changes nothing the second time.
@@ -288,6 +288,23 @@ Your own work stays: `docs/planning/` with its specs and plans, anything `/onboa
 | <img src="assets/faces/creed.png" height="40" alt=""><br>`creed-tester` | Sonnet | after implementation | edit test files, run test and lint runners | edit production code |
 | <img src="assets/faces/dwight.png" height="40" alt=""><br>`dwight-reviewer` | Opus, Sonnet for a re-review | after tests, and for final verification | read, run read-only and check commands | edit anything |
 
+### Faces in the chat
+
+Michael's face and name appear above his replies, and each agent run gets a card with the agent's face, task and status, then the first lines of the report.
+
+<img src="assets/factory-faces.png" alt="Example: Michael's face above two replies, a card for Erin marked done and a card for Dwight marked working" width="700">
+
+*A drawn example, not a screenshot.*
+
+It is a small mod, `skills/factory-faces/`, and comes with the install. The pictures show in the desktop app; the VS Code extension and the phone app show the names only. It uses no tokens. After a global install, Michael's name appears above every reply in every project. To turn it off or on again, run one of these and start a new session:
+
+```bash
+claude plugin disable factory-faces@skills-dir
+claude plugin enable factory-faces@skills-dir
+```
+
+### How they work
+
 **Lean code.** Erin lists what the change can reuse, Jim prefers the approach with the least new code, Darryl writes the least code that fully does the task (never skipping a planned part, validation or error handling), and Dwight flags code the spec did not ask for.
 
 **Four hard stops.** After the plan, after implementation, after tests, after review. At each one Michael says what happened, why it matters and what comes next, then waits for your words. An approval covers only what that gate named. Commit, push, merge, migration, deploy: each needs its own explicit request, and each is logged in the plan's approvals table.
@@ -412,7 +429,7 @@ Model and effort are set per agent file (`model:`, `effort:`), and Michael can o
 
 | Layer | Location | Holds | Scope |
 |---|---|---|---|
-| Global foundation | `~/.claude/` (`--global`) | working rules, agents, skills, hooks, deny/ask rules, banner | every repo on this machine |
+| Global foundation | `~/.claude/` (`--global`) | working rules, agents, skills, hooks, faces, deny/ask rules, banner | every repo on this machine |
 | Local foundation | `<repo>/.claude/` (`--local`) | the same, with `michael.md` imported by the repo's `CLAUDE.md` | that repo |
 | Project | `<repo>/CLAUDE.md`, `<repo>/.claude/` | architecture, commands, project rules and secrets, lint hooks, `factory.json` | that repo |
 | Task | `<repo>/docs/planning/` | spec with edge-case matrix, plan with approvals, `active-scope.json` | one piece of work |
@@ -438,7 +455,8 @@ Open the second session in that folder and merge the branches when both are done
 
 ```
 agents/                  the seven agent files
-skills/                  factory, quickfix, research, onboard, newproject (+ templates)
+skills/                  factory, quickfix, research, onboard, newproject (+ templates);
+                         factory-faces, the mod that draws the faces in the chat
 hooks/                   bash_guard, edit_scope, bash_policy, notify
 project/                 the per-project kit: skills, hooks, rules template
 assets/                  README images
