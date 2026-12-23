@@ -53,6 +53,35 @@ const pictureOf = async ($: EngineInterface, face: string): Promise<string> => {
   return png
 }
 
+type Drawing = Parameters<EngineInterface['ui']['resolve']>[0]
+
+const cardOf = async ($: EngineInterface, e: Drawing, run: Run) => {
+  const member = TEAM[run.member]!
+  const { Box, Image, Text } = $.ui.resolve(e)
+  const hasPictures = e.surface === 'desktop' || e.surface === 'terminal'
+  const png = hasPictures
+    ? await pictureOf($, member.name.toLowerCase())
+    : ''
+  const label = LABEL[run.status]
+  const lines = run.findings.length > 0 ? run.findings : [run.task]
+
+  return (
+    <Box borderStyle="round" borderColor="promptBorder" paddingX={2.25} paddingY={1} columnGap={2.25} alignItems="center">
+      {png !== '' && <Image source={{ png }} columns={5} rows={3} alt=" " />}
+      <Box flexDirection="column" flexGrow={1} flexShrink={1} rowGap={0.25}>
+        <Box gap="sm" alignItems="center">
+          <Text weight="semibold">{member.name}</Text>
+          <Text size="footnote" dimColor>{member.role}</Text>
+          <Text size="footnote" dimColor>
+            <Text color={label.color}>{label.mark}</Text> {label.text}
+          </Text>
+        </Box>
+        {lines.map(line => <Text size="footnote" dimColor wrap="truncate-end">{line}</Text>)}
+      </Box>
+    </Box>
+  )
+}
+
 export const register: Register = on => {
   on('agent.spawn', async ($, e, next) => {
     const id = e.tool_use_id
@@ -126,35 +155,43 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
     const run = (await read($, runs))[e.props.tool_use_id]
-    const member = TEAM[run?.member ?? '']
 
-    if (run === undefined || member === undefined) {
+    if (run === undefined || TEAM[run.member] === undefined) {
       return next(e)
     }
 
-    const { Box, Image, Text } = $.ui.resolve(e)
-    const hasPictures = e.surface === 'desktop' || e.surface === 'terminal'
-    const png = hasPictures
-      ? await pictureOf($, member.name.toLowerCase())
-      : ''
-    const label = LABEL[run.status]
-    const lines = run.findings.length > 0 ? run.findings : [run.task]
+    const { Box } = $.ui.resolve(e)
 
     return (
       <Box flexDirection="column" gap="xs">
-        <Box borderStyle="round" borderColor="promptBorder" paddingX={2.25} paddingY={1} columnGap={2.25} alignItems="center">
-          {png !== '' && <Image source={{ png }} columns={5} rows={3} alt=" " />}
-          <Box flexDirection="column" flexGrow={1} flexShrink={1} rowGap={0.25}>
-            <Box gap="sm" alignItems="center">
-              <Text weight="semibold">{member.name}</Text>
-              <Text size="footnote" dimColor>{member.role}</Text>
-              <Text size="footnote" dimColor>
-                <Text color={label.color}>{label.mark}</Text> {label.text}
-              </Text>
-            </Box>
-            {lines.map(line => <Text size="footnote" dimColor wrap="truncate-end">{line}</Text>)}
-          </Box>
-        </Box>
+        {await cardOf($, e, run)}
+        {await next(e)}
+      </Box>
+    )
+  })
+
+  // Calls made together fold into one line; an expanded group draws each as a ToolUse, handled above.
+  on('ui.render', { component: 'ToolGroup' }, async ($, e, next) => {
+    if (e.props.isExpanded) {
+      return next(e)
+    }
+
+    const all = await read($, runs)
+    const team = e.props.calls.flatMap(call => {
+      const run = all[call.tool_use_id ?? '']
+
+      return run === undefined || TEAM[run.member] === undefined ? [] : [run]
+    })
+
+    if (team.length === 0) {
+      return next(e)
+    }
+
+    const { Box } = $.ui.resolve(e)
+
+    return (
+      <Box flexDirection="column" gap="xs">
+        {await Promise.all(team.map(run => cardOf($, e, run)))}
         {await next(e)}
       </Box>
     )
