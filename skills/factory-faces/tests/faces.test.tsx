@@ -1,0 +1,88 @@
+import { expect, test } from 'claude-code/testing'
+
+const row = (id: string, surface: 'desktop' | 'vscode' = 'desktop') =>
+  ({
+    plugin: 'factory-faces',
+    surface,
+    component: 'ToolUse',
+    requestId: id,
+    props: { tool_use_id: id, tool: 'Agent', input: {}, isRunning: false, isErrored: false, isInterrupted: false },
+  }) as const
+
+const engine = (on: any) => {
+  on('fs.read', () => ({ value: { base64: 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR4nGP8z8Dwn4GBgYGJAQoAHxcCAk+Uzr4AAAAASUVORK5CYII=' } }))
+  on('ui.render', ($: any, e: any) => {
+    const { Text } = $.ui.resolve(e)
+
+    return <Text>engine row</Text>
+  })
+}
+
+const spawn = (id: string, subagentType: string) =>
+  ({ tool_use_id: id, subagentType, description: 'Map the reports page', prompt: 'x' }) as any
+
+test('a factory agent gets a card that goes from working to done', async ($, on) => {
+  engine(on)
+  on('agent.spawn', () => ({ model: 'haiku', agentId: 'a1' }))
+  on('agent.report', (_, e) => ({ text: e.text }))
+
+  await $.agent.spawn(spawn('t1', 'erin-explorer'))
+  const ui = await $.ui.mount(row('t1'))
+  expect((await ui.find({ type: 'Text', text: /Working/ }))?.text).toBe('● Working')
+  expect((await ui.find({ type: 'Text', text: /Map the reports/ }))?.text).toBe('Map the reports page')
+  expect(await ui.find({ type: 'Image' })).toBeDefined()
+  expect((await ui.find({ type: 'Text', text: /engine row/ }))?.text).toBe('engine row')
+
+  const passed = await $.agent.report({
+    agentId: 'a1', subagentType: 'erin-explorer', status: 'completed',
+    text: '## Files\n- **lib/csv.ts** has a `CSV` helper\n\n| a | b |\n2. Second line\nThird line',
+  } as any)
+  expect((passed as any).text).toContain('## Files')
+  await ui.unmount()
+
+  const after = await $.ui.mount(row('t1'))
+  expect((await after.find({ type: 'Text', text: /Done/ }))?.text).toBe('✓ Done')
+  expect((await after.find({ type: 'Text', text: /csv/ }))?.text).toBe('lib/csv.ts has a CSV helper')
+  expect((await after.find({ type: 'Text', text: /Second/ }))?.text).toBe('Second line')
+  expect(await after.find({ type: 'Text', text: /Third/ })).toBeUndefined()
+  await after.unmount()
+})
+
+test('a refused start shows as failed', async ($, on) => {
+  engine(on)
+  on('agent.spawn', () => ({ deny: 'no' }))
+  await $.agent.spawn(spawn('t2', 'jim-architect'))
+  const ui = await $.ui.mount(row('t2'))
+  expect((await ui.find({ type: 'Text', text: /Failed/ }))?.text).toBe('✕ Failed')
+  await ui.unmount()
+})
+
+test('other agents and other tools keep the normal row', async ($, on) => {
+  engine(on)
+  on('agent.spawn', () => ({ model: 'haiku', agentId: 'a3' }))
+  await $.agent.spawn(spawn('t3', 'Explore'))
+  const ui = await $.ui.mount(row('t3'))
+  expect(await ui.find({ type: 'Image' })).toBeUndefined()
+  expect((await ui.find({ type: 'Text' }))?.text).toBe('engine row')
+  await ui.unmount()
+})
+
+test('Michael heads a reply once, and VS Code gets the name alone', async ($, on) => {
+  engine(on)
+  const reply = (surface: 'desktop' | 'vscode', isFirstOfReply: boolean) =>
+    ({ plugin: 'factory-faces', surface, component: 'AssistantMessage', requestId: `m-${surface}-${isFirstOfReply}`, props: { text: 'Hello', isFirstOfReply } }) as const
+
+  const first = await $.ui.mount(reply('desktop', true))
+  expect((await first.find({ type: 'Text', text: /Michael/ }))?.text).toBe('Michael')
+  expect(await first.find({ type: 'Image' })).toBeDefined()
+  await first.unmount()
+
+  const later = await $.ui.mount(reply('desktop', false))
+  expect(await later.find({ type: 'Text', text: /Michael/ })).toBeUndefined()
+  await later.unmount()
+
+  const code = await $.ui.mount(reply('vscode', true))
+  expect((await code.find({ type: 'Text', text: /Michael/ }))?.text).toBe('Michael')
+  expect(await code.find({ type: 'Image' })).toBeUndefined()
+  await code.unmount()
+})

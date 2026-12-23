@@ -156,6 +156,86 @@ class LocalInstall(TempRepo):
         self.assertEqual(read_json(self.path(".claude/settings.json.factory-removed"))["env"], {"X": "1"})
 
 
+class FacesMod(TempRepo):
+    """skills/factory-faces is a plugin folder: pictures, a dot folder, and types the engine generates."""
+    MOD = os.path.join("skills", "factory-faces")
+    TYPES = os.path.join(MOD, ".claude-plugin", "types")
+
+    def setUp(self):
+        super().setUp()
+        self.home = os.path.join(self.base, "home")
+        self.target = install.global_target(self.home)
+
+    def put(self, *parts: str) -> str:
+        path = os.path.join(self.home, *parts)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("x")
+        return path
+
+    def assert_mod_installed(self, claude_dir: str) -> None:
+        source = os.path.join(ROOT, self.MOD, "faces")
+        faces = sorted(os.listdir(source))
+        self.assertEqual(len(faces), 8, faces)
+        for name in faces:
+            with open(os.path.join(source, name), "rb") as a, \
+                    open(os.path.join(claude_dir, self.MOD, "faces", name), "rb") as b:
+                self.assertEqual(a.read(), b.read(), name)
+        self.assertTrue(os.path.exists(os.path.join(claude_dir, self.MOD, ".claude-plugin", "plugin.json")))
+
+    def test_global_install_copies_it_and_check_sees_a_changed_picture(self):
+        quiet(install.install, self.target, False)
+        self.assert_mod_installed(self.home)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            install.install(self.target, False)
+        self.assertNotIn("[new", out.getvalue())
+        self.assertNotIn("[update", out.getvalue())
+        self.assertEqual(quiet(install.check, self.target), 0)
+
+        with open(os.path.join(self.home, self.MOD, "faces", "jim.png"), "ab") as fh:
+            fh.write(b"\x00")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(install.check(self.target), 1)
+        self.assertIn(os.path.join("faces", "jim.png"), out.getvalue())
+
+    def test_local_install_copies_it(self):
+        target = install.local_target(self.repo)
+        quiet(install.install, target, False)
+        self.assert_mod_installed(target.claude_dir)
+        self.assertEqual(quiet(install.check, target), 0)
+
+    def test_uninstall_removes_generated_types_and_no_other_folder(self):
+        others = [self.put("skills", "wonka", "SKILL.md"),
+                  self.put("skills", "other-mod", ".claude-plugin", "types", "index.d.ts")]
+        quiet(install.install, self.target, False)
+        self.put(self.TYPES, "claude-code", "index.d.ts")
+        quiet(install.uninstall, self.target)
+        self.assertFalse(os.path.exists(os.path.join(self.home, self.MOD)))
+        for path in others:
+            self.assertTrue(os.path.exists(path), path)
+
+    def test_uninstall_leaves_a_same_named_folder_it_did_not_install(self):
+        quiet(install.install, self.target, False)
+        manifest = read_json(self.target.manifest)  # as written by an install from before the mod shipped
+        manifest["files"] = [f for f in manifest["files"] if "factory-faces" not in f]
+        install.write_json(self.target.manifest, manifest)
+        own = self.put(self.TYPES, "index.d.ts")
+        quiet(install.uninstall, self.target)
+        self.assertTrue(os.path.exists(own))
+
+    def test_generated_types_in_the_checkout_are_not_copied(self):
+        checkout = os.path.join(self.base, "checkout")
+        for rel in ("plugin.json", os.path.join("types", "index.d.ts")):
+            path = os.path.join(checkout, self.MOD, ".claude-plugin", rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            open(path, "w").close()
+        with unittest.mock.patch.object(install, "REPO", checkout):
+            copied = [os.path.relpath(src, checkout) for src, _dst in install.planned_copies(self.target)]
+        self.assertEqual(copied, [os.path.join(self.MOD, ".claude-plugin", "plugin.json"), "CLAUDE.md"])
+
+
 class Kit(TempRepo):
     def test_remove_deletes_unchanged_and_keeps_edited(self):
         quiet(install.install_kit, self.repo, False)

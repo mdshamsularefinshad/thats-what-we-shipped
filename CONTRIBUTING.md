@@ -11,6 +11,7 @@ python3 -m unittest discover -s tests -q     # must print OK
 - A change to a guard (`hooks/*.py`, `project/hooks/*.py`) needs a test in `tests/`: one case that is now allowed or blocked, in the style of the existing lists.
 - A change to an agent or skill is prose; try it once on a throwaway repo (`python3 install.py --local <demo repo>`, open it, accept the trust dialog, run the agent or command) and say in the pull request what you saw.
 - A change to `install.py` needs a case in `tests/test_install.py`; the tests run against temporary folders, never against your real `~/.claude`.
+- A change to the faces mod (`skills/factory-faces/`) needs `claude plugin test skills/factory-faces` to pass.
 - Keep the README's tables in step: agent names, tools and models in `agents/` must match "What you get" and "Model policy".
 
 ## Ground rules that do not change

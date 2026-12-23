@@ -1,0 +1,6 @@
+{
+  "name": "factory-faces",
+  "version": "0.1.0",
+  "description": "Shows the face of the factory agent that is working or speaking.",
+  "types": "./types/index.d.ts"
+}
