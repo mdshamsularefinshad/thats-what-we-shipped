@@ -86,3 +86,69 @@ test('Michael heads a reply once, and VS Code gets the name alone', async ($, on
   expect(await code.find({ type: 'Image' })).toBeUndefined()
   await code.unmount()
 })
+
+const call = (tool: string, tool_use_id?: string) =>
+  ({ tool, tool_use_id, input: {}, isRunning: false, isErrored: false, isInterrupted: false })
+
+const group = (id: string, calls: ReturnType<typeof call>[], isExpanded = false) =>
+  ({
+    plugin: 'factory-faces',
+    surface: 'desktop',
+    component: 'ToolGroup',
+    requestId: id,
+    props: { calls, isActive: false, isExpanded },
+  }) as const
+
+test('an agent folded into a group keeps its card, from working to done', async ($, on) => {
+  engine(on)
+  on('agent.spawn', () => ({ model: 'sonnet', agentId: 'a5' }))
+  on('agent.report', (_, e) => ({ text: e.text }))
+  await $.agent.spawn(spawn('t5', 'pam-designer'))
+
+  const ui = await $.ui.mount(group('g1', [call('Bash', 'b1'), call('Agent', 't5')]))
+  expect((await ui.find({ type: 'Text', text: /Pam/ }))?.text).toBe('Pam')
+  expect((await ui.find({ type: 'Text', text: /Working/ }))?.text).toBe('● Working')
+  expect(await ui.find({ type: 'Image' })).toBeDefined()
+  expect((await ui.find({ type: 'Text', text: /engine row/ }))?.text).toBe('engine row')
+  await ui.unmount()
+
+  await $.agent.report({ agentId: 'a5', subagentType: 'pam-designer', status: 'completed', text: 'Two screens' } as any)
+  const after = await $.ui.mount(group('g1', [call('Bash', 'b1'), call('Agent', 't5')]))
+  expect((await after.find({ type: 'Text', text: /Done/ }))?.text).toBe('✓ Done')
+  expect((await after.find({ type: 'Text', text: /Two screens/ }))?.text).toBe('Two screens')
+  await after.unmount()
+})
+
+test('a group with two factory agents shows both cards', async ($, on) => {
+  engine(on)
+  on('agent.spawn', () => ({ model: 'sonnet', agentId: 'a6' }))
+  await $.agent.spawn(spawn('t6', 'darryl-implementer'))
+  await $.agent.spawn(spawn('t7', 'dwight-reviewer'))
+  const ui = await $.ui.mount(group('g2', [call('Agent', 't6'), call('Agent', 't7')]))
+  expect((await ui.find({ type: 'Text', text: /Darryl/ }))?.text).toBe('Darryl')
+  expect((await ui.find({ type: 'Text', text: /Dwight/ }))?.text).toBe('Dwight')
+  await ui.unmount()
+})
+
+test('a group without a factory agent, or without call ids, stays as it is', async ($, on) => {
+  engine(on)
+  on('agent.spawn', () => ({ model: 'haiku', agentId: 'a8' }))
+  await $.agent.spawn(spawn('t8', 'Explore'))
+  await $.agent.spawn(spawn('t9', 'erin-explorer'))
+  for (const calls of [[call('Bash', 'b2'), call('Agent', 't8')], [call('Bash'), call('Agent')]]) {
+    const ui = await $.ui.mount(group('g3', calls))
+    expect(await ui.find({ type: 'Image' })).toBeUndefined()
+    expect((await ui.find({ type: 'Text' }))?.text).toBe('engine row')
+    await ui.unmount()
+  }
+})
+
+test('an expanded group adds no card, its rows draw their own', async ($, on) => {
+  engine(on)
+  on('agent.spawn', () => ({ model: 'haiku', agentId: 'a10' }))
+  await $.agent.spawn(spawn('t10', 'erin-explorer'))
+  const ui = await $.ui.mount(group('g4', [call('Bash', 'b3'), call('Agent', 't10')], true))
+  expect(await ui.find({ type: 'Image' })).toBeUndefined()
+  expect((await ui.find({ type: 'Text' }))?.text).toBe('engine row')
+  await ui.unmount()
+})
