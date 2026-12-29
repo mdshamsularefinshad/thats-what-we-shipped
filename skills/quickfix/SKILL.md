@@ -38,6 +38,8 @@ Before editing, check the callers of what you touch, then fix the cause once in 
 
 Report what changed and which checks ran. Ask whether to run the test stage: the tests related to the change (name them and how long they take), lint and type check, plus one regression test for the bug, or an existing test extended, written by you or, when the project's test setup is non-trivial, by **Creed** (`creed-tester`). Test what the customer does where the bug shows first; if that fails, stop and report. Then the checklist rows marked `test`. No tests for other features.
 
+Once the cause of a test that failed by chance is fixed, run that test alone three times. Do not repeat its group, and do not repeat passing tests to be sure. Start a long test run once and wait for its result. Do not follow its output with another command or start a second copy.
+
 ## 6. Gate C — after tests, before fixes
 
 Executed results verbatim; proposed-but-not-executed; failures. Ask: fix, review as is, or stop. A fix approval covers edits only.

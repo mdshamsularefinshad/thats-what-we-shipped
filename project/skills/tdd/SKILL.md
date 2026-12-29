@@ -22,6 +22,6 @@ If the area has no test runner, say so and stop: propose the tool and its instal
 
 1. **Plan the test.** State in one or two lines what the test proves. Check with the user first if the expected behavior is ambiguous.
 2. **Red.** Write the test in the layout above, run it with the single-file command, and confirm it fails for the expected reason — not an import error or a typo.
-3. **Green.** Write the minimal code that passes, following the project rules above. Run the test, then the suite.
-4. **Refactor.** Tidy names and duplication while the tests stay green. Run the suite again.
+3. **Green.** Write the minimal code that passes, following the project rules above. Run the test, then the tests related to the changed code.
+4. **Refactor.** Tidy names and duplication while the tests stay green. Run those same tests again. The whole suite waits for the final run before the commit.
 5. **Report** with fresh test output. Don't commit — the user commits.

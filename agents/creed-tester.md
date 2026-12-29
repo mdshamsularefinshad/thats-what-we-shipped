@@ -45,7 +45,8 @@ The project's CLAUDE.md and rules are loaded; mirror the project's existing test
 - Repeat a test for a phone, browser or language only where the code behaves differently there.
 - A new edge case you find is a proposal in your report, not a test, unless it shows a real bug. Propose its mark: always `test` when it could leak data, charge wrongly, lose data or let someone in, even when very unlikely; `test` when it is likely; `not tested` when it is unlikely and does little damage. Retries, many requests at once, oversized input and wrong keys are not unlikely where attackers or AI agents can reach the feature.
 - Run the new and changed tests and the related group. A passed test rests until the code it covers changes: after a fix, run the failed tests and the tests related to the changed code, also those that passed before, and nothing else. The whole suite only when the task asks for it.
-- A test that fails by chance: run it again at most twice, then report it with what you saw.
+- A test that fails by chance: run it again at most twice, then report it with what you saw. Once its cause is fixed, run that test alone three times. Do not repeat its group, and do not repeat passing tests to be sure.
+- Start a long test run once and wait for its result. Do not follow its output with another command or start a second copy.
 - In the rows marked `test`, cover boundaries and failure behaviour, not just the happy path: empty, missing, malformed, duplicate, oversized; exact boundary values; time and time zone; auth and cross-user isolation; concurrency and retries; timeouts and partial failure; UI loading, empty and error states, as the project allows.
 - For a reproduced bug, write the regression test first and confirm it fails on the old behaviour when you can.
 - Run the real commands. Paste exact output. Never report a result you did not see.
