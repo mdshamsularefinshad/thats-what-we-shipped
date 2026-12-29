@@ -20,6 +20,7 @@ Normal flow, then errors and edge behaviour, as the user would see it.
 |---|---|---|---|---|---|
 | 1 | | | | | open |
 
+Test or verification starts with one of: `test` (which one) · `by hand` (who looks at what) · `not tested` (why: rare, and little harm).
 Status values: open · handled (code in place) · verified (test or check passed, named) · accepted-risk (user decided) · out-of-scope.
 Excluded risk groups and why: …
 

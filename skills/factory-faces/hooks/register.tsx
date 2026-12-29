@@ -27,9 +27,19 @@ const runs = atom({ plugin: 'factory-faces', key: 'runs' } as const, {}, {
 const clip = (text: string, max: number) =>
   text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text
 
-// The first two lines of a report that say something: no headings, tables or fences.
+// A report may open with a line in the agent's own voice: `> …`.
+const OPENING_QUOTE = /^\s*>[ \t]*(\S.*)/
+
+export const quoteOf = (report: string): string | undefined => {
+  const quote = OPENING_QUOTE.exec(report)?.[1]
+
+  return quote === undefined ? undefined : clip(quote.replace(/\*\*|`/g, '').trim(), 160)
+}
+
+// The first two lines of a report that say something: no opening quote, headings, tables or fences.
 export const findingsOf = (report: string): string[] =>
   report
+    .replace(OPENING_QUOTE, '')
     .split('\n')
     .map(line => line.trim())
     .filter(line => line !== '' && !/^(#|\||```|-{3,}$)/.test(line))
@@ -76,6 +86,7 @@ const cardOf = async ($: EngineInterface, e: Drawing, run: Run) => {
             <Text color={label.color}>{label.mark}</Text> {label.text}
           </Text>
         </Box>
+        {run.quote !== undefined && <Text size="footnote" wrap="wrap">“{run.quote}”</Text>}
         {lines.map(line => <Text size="footnote" dimColor wrap="truncate-end">{line}</Text>)}
       </Box>
     </Box>
@@ -118,6 +129,7 @@ export const register: Register = on => {
     if (e.subagentType in TEAM) {
       const status: Run['status'] = e.status === 'completed' ? 'done' : e.status
       const findings = findingsOf(e.text)
+      const quote = quoteOf(e.text)
       await update($, runs, all => {
         const id = Object.keys(all)
           .reverse()
@@ -126,7 +138,7 @@ export const register: Register = on => {
 
         return id === undefined || run === undefined
           ? all
-          : { ...all, [id]: { ...run, status, findings } }
+          : { ...all, [id]: { ...run, status, findings, quote } }
       })
     }
 

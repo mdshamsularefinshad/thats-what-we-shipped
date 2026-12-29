@@ -140,7 +140,7 @@ python3 install.py --dry-run                   # show what would change, write n
 
 What the installer does, in both cases:
 
-- Copies the agents, skills, hooks and the [faces in the chat](#faces-in-the-chat). Merges the permission rules into the settings file, keeping everything you already had; your model and plugin choices are never touched. Writes the working rules to `michael.md` next to your `CLAUDE.md` and appends one import line to it (`@michael.md` globally, `@.claude/michael.md` in a repo). Your own `CLAUDE.md` content stays exactly as it was.
+- Copies the agents, skills, hooks, [Michael's output style](#they-stay-in-character) and the [faces in the chat](#faces-in-the-chat). Merges the permission rules into the settings file, keeping everything you already had; your model and plugin choices are never touched. Writes the working rules to `michael.md` next to your `CLAUDE.md` and appends one import line to it (`@michael.md` globally, `@.claude/michael.md` in a repo). Your own `CLAUDE.md` content stays exactly as it was.
 - Backs up `settings.json` and `CLAUDE.md` once as `*.pre-factory`.
 - Writes a receipt, `.factory-manifest.json`, listing every file it owns. Uninstall uses it.
 - Running it again updates in place. Running it twice changes nothing the second time.
@@ -218,7 +218,7 @@ factory  finds the cause (Erin on Haiku for a quick lookup), explains it in plai
 you      GATE A  "go"
 factory  Michael fixes it himself, runs only the approved checks
 you      GATE B  "run the tests"
-factory  the relevant suite plus a regression test for the bug (Creed if the setup is non-trivial)
+factory  the related tests plus a regression test for the bug (Creed if the setup is non-trivial)
 you      GATE C  "review"
 factory  Dwight reviews
 you      "fix" or "stop", then "commit it" when you want
@@ -303,6 +303,15 @@ claude plugin disable factory-faces@skills-dir
 claude plugin enable factory-faces@skills-dir
 ```
 
+### They stay in character
+
+Michael talks like Michael: bad jokes, wrong sayings, sudden sincerity, and some teasing when you ask for something silly. The seven agents have their own voices, and they tease him back.
+
+- **The banter is real.** Michael can put one line of small talk in a handoff, and an agent can open its report with one line for him. He quotes it word for word and never makes up a reply. The line also shows on the agent's card.
+- **The work stays plain.** Approvals, findings, test results, code, commits and planning files carry no jokes, and Michael drops the act for security problems, lost data or an upset user. This is instructed, not enforced by a hook.
+
+Michael's voice is an [output style](https://code.claude.com/docs/en/output-styles), `output-styles/michael.md`, which ordinary sub-agents do not receive. Each agent's voice is the "Your voice" section of its own file. The install turns the style on only when you have not chosen one yourself. To switch Michael's voice off in a project, run `/output-style default`; for every project, set `"outputStyle": "default"` in `~/.claude/settings.json`. The agents keep their opening line either way.
+
 ### How they work
 
 **Lean code.** Erin lists what the change can reuse, Jim prefers the approach with the least new code, Darryl writes the least code that fully does the task (never skipping a planned part, validation or error handling), and Dwight flags code the spec did not ask for.
@@ -343,7 +352,7 @@ flowchart TD
     S --> G1{{"Gate 1: plan, files, edge cases, authorized checks"}}
     G1 -- "you: go" --> D[Darryl implements, task by task]
     D --> G2{{"Gate 2: what changed, what ran"}}
-    G2 -- "you: continue" --> W[Creed tests the criteria and the edge-case matrix]
+    G2 -- "you: continue" --> W[Creed tests the criteria and the edge cases marked test]
     W --> G3{{"Gate 3: executed results, proposed tests, gaps"}}
     G3 -- "you: fix" --> D
     G3 -- "you: continue" --> A[Dwight reviews the diff and the evidence]
@@ -429,7 +438,7 @@ Model and effort are set per agent file (`model:`, `effort:`), and Michael can o
 
 | Layer | Location | Holds | Scope |
 |---|---|---|---|
-| Global foundation | `~/.claude/` (`--global`) | working rules, agents, skills, hooks, faces, deny/ask rules, banner | every repo on this machine |
+| Global foundation | `~/.claude/` (`--global`) | working rules, agents, skills, hooks, output style, faces, deny/ask rules, banner | every repo on this machine |
 | Local foundation | `<repo>/.claude/` (`--local`) | the same, with `michael.md` imported by the repo's `CLAUDE.md` | that repo |
 | Project | `<repo>/CLAUDE.md`, `<repo>/.claude/` | architecture, commands, project rules and secrets, lint hooks, `factory.json` | that repo |
 | Task | `<repo>/docs/planning/` | spec with edge-case matrix, plan with approvals, `active-scope.json` | one piece of work |
@@ -458,6 +467,7 @@ agents/                  the seven agent files
 skills/                  factory, quickfix, research, onboard, newproject (+ templates);
                          factory-faces, the mod that draws the faces in the chat
 hooks/                   bash_guard, edit_scope, bash_policy, notify
+output-styles/           Michael's voice
 project/                 the per-project kit: skills, hooks, rules template
 assets/                  README images
 CLAUDE.md                Michael's working rules

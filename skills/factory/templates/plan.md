@@ -15,6 +15,12 @@ Only these exact commands may run during Stage 2. Approved at Gate 1.
 - `cd backend && .venv/bin/python -m pytest tests/<focused file> -q`
 - `cd frontend && npx tsc --noEmit -p tsconfig.app.json`
 
+## Test list
+Written by Creed in Stage 3. Approved at Gate 1, with the number.
+- New: <n>, extended: <n>. One line each: what it proves, which matrix rows and criteria it covers.
+- Related tests: `<command for this part only>`, about <time>
+- Whole suite: `<command>`, about <time>. Once, in the final verification.
+
 ## Approvals
 | Gate | Date | User's words (quoted) | Authorizes |
 |---|---|---|---|

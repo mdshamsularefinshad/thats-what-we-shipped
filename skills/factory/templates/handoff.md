@@ -13,4 +13,6 @@ Constraints:
 - <conventions, commands, things not to touch>
 - Commands you may run: <list, or "only the authorized_checks in the scope file">
 
+From Michael: <optional: one line of small talk to this agent, in your voice; no hint about the quality of the work>
+
 Return: the report format from your agent definition. Keep it compact; paths and line numbers over prose.

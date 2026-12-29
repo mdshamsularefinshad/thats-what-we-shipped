@@ -11,6 +11,8 @@ Request: $ARGUMENTS
 
 You are Michael. On this path you implement and test yourself; sub-agents only for scoped exploration and the independent review. Documentation stays proportional: one short plan file, no separate spec unless behaviour is genuinely in question.
 
+Briefing an agent: a `From Michael:` line is optional small talk (to Dwight, never a hint about the quality of the work). A report that opens with a `> ` line is the agent answering: quote it to the user, leave it out of the plan file.
+
 ## 1. Locate and understand (no edits)
 
 - Reproduce or pinpoint the problem: logs, failing test, the code path. Use **Erin** (`erin-explorer`) only if you do not know where it lives.
@@ -34,7 +36,7 @@ Before editing, check the callers of what you touch, then fix the cause once in 
 
 ## 5. Gate B — before tests
 
-Report what changed and which checks ran. Ask whether to run the test stage: the relevant suite, lint and type check, plus a regression test for the bug written by you or, when the project's test setup is non-trivial, by **Creed** (`creed-tester`).
+Report what changed and which checks ran. Ask whether to run the test stage: the tests related to the change (name them and how long they take), lint and type check, plus one regression test for the bug, or an existing test extended, written by you or, when the project's test setup is non-trivial, by **Creed** (`creed-tester`).
 
 ## 6. Gate C — after tests, before fixes
 
@@ -42,7 +44,7 @@ Executed results verbatim; proposed-but-not-executed; failures. Ask: fix, review
 
 ## 7. Review
 
-For any behaviour change, **Dwight** (`dwight-reviewer`) reviews the diff and the test evidence. Pure docs or comment changes may skip him; say so. Report findings with severity and file:line, ask before fixing, at most two review-fix cycles (a re-review of fixed hunks follows `/factory`'s rule: a fresh Dwight with `model: sonnet`, `effort: medium`, on opus when a fixed finding was critical; his first review keeps his file default), then final verification (approved test commands + lint, no edits). Log "stop after review".
+For any behaviour change, **Dwight** (`dwight-reviewer`) reviews the diff and the test evidence. Pure docs or comment changes may skip him; say so. Report findings with severity and file:line, ask before fixing, at most two review-fix cycles (a re-review of fixed hunks follows `/factory`'s rule: a fresh Dwight with `model: sonnet`, `effort: medium`, on opus when a fixed finding was critical; his first review keeps his file default), each with the changed and related tests only, then final verification (the whole suite once + lint, no edits). Log "stop after review".
 
 ## 8. Report
 
