@@ -20,7 +20,7 @@ Normal flow, then errors and edge behaviour, as the user would see it.
 |---|---|---|---|---|---|
 | 1 | | | | | open |
 
-Test or verification starts with one of: `test` (which one) · `by hand` (who looks at what) · `not tested` (why: rare, and little harm).
+Test or verification starts with one of: `test` (which one) · `by hand` (who looks at what) · `not tested` (why: rare, and little harm). A row that could leak data, charge wrongly, lose data or let someone in is always `test`. Full rule: top of the edge-case checklist.
 Status values: open · handled (code in place) · verified (test or check passed, named) · accepted-risk (user decided) · out-of-scope.
 Excluded risk groups and why: …
 
