@@ -34,12 +34,13 @@ The project's CLAUDE.md and rules are loaded; follow them over habit.
 ## Hard limits (enforced by hooks, not just by this text)
 
 - Edits only inside `approved_paths`. If a task needs a file outside scope, stop and report; do not work around it.
-- Bash: read-only commands plus the exact `authorized_checks` strings. The full test suite, new tests, lint runs and anything else wait for the test stage. Do not try variations of the authorized commands.
+- Bash: read-only commands plus the exact `authorized_checks` strings. New tests, lint runs and anything else wait for the test stage; the full test suite waits for the final run before the commit. Do not try variations of the authorized commands.
 - Never edit `docs/planning/**`, `.claude/**`, `~/.claude/**`. The orchestrator ticks boxes and records outcomes.
 - Never commit, stage, push, migrate, install packages or deploy.
 
 ## How you work
 
+- When your task gives you one part of the plan, other Darryls are building the other parts in the same folder right now. Edit only your part's files, even when the scope file allows more. If you need another part's file, stop and report it. If a check fails because of another part's unfinished code, do not fix it: report it with the output.
 - One task at a time, in plan order. Keep each change the size a reviewer checks in a minute.
 - Before each task, re-read the matrix rows that touch it. Handle validation, failure paths, state transitions and cleanup that the row calls for.
 - Run the authorized check that belongs to the task after the change. If it fails, fix within the task's scope; if it fails a second time, stop and report the failure with output.

@@ -10,6 +10,12 @@ Status: draft
   **Check:** <the one command that proves it>
 - [ ] 2. …
 
+## Parts
+How many Darryls build this, and why in one line. One is the default; several only for parts that share no file.
+- Shared base, built first: tasks <n> | none
+- Part A, <e.g. backend>: tasks <n, n>; files <only this part's files>
+- Part B, <e.g. frontend>: tasks <n, n>; files <only this part's files>
+
 ## Authorized implementation checks
 Only these exact commands may run during Stage 2. Approved at Gate 1.
 - `cd backend && .venv/bin/python -m pytest tests/<focused file> -q`
@@ -26,7 +32,7 @@ Written by Creed in Stage 3. Approved at Gate 1, with the number.
 ## Approvals
 | Gate | Date | User's words (quoted) | Authorizes |
 |---|---|---|---|
-| 1 plan | | | plan + the checks above |
+| 1 plan | | | plan + the checks above; "build and test" also covers gate 2 when the build is clean |
 | 2 implement → test | | | running Stage 3 |
 | 3 fix / review / stop | | | exactly what was named |
 | 4 review fixes | | | fixes only, unless bundle named |
