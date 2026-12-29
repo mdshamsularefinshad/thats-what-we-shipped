@@ -28,4 +28,5 @@ First public version. Tested with Claude Code 2.1.314 on macOS with Python 3.14.
 - Fewer repeats: only a test that failed by chance is repeated, alone and three times, once its cause is fixed; a long test run is started once.
 - `/tdd` runs the related tests after each step instead of the whole suite, which waits for the final run before the commit.
 - Every face has the same size: the eight pictures share one frame and one head size, in the README and in the chat, and Michael's face above his replies is as tall as the agents' faces.
+- Faster features: the plan can split the building into parts that share no file, with one Darryl per part at the same time after a shared base; Michael decides the number and names it at Gate 1. Erin and Oscar start together when both are needed. At Gate 1 the user can approve "build and test" in one go for work that is not high-risk; a build that is not clean still stops at Gate 2.
 - Onboarding reviews existing hooks and rules, proposes missing tooling with install commands, and records how the repo keeps its documentation.

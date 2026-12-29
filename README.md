@@ -316,7 +316,7 @@ Michael's voice is an [output style](https://code.claude.com/docs/en/output-styl
 
 **Lean code.** Erin lists what the change can reuse, Jim prefers the approach with the least new code, Darryl writes the least code that fully does the task (never skipping a planned part, validation or error handling), and Dwight flags code the spec did not ask for.
 
-**Four hard stops.** After the plan, after implementation, after tests, after review. At each one Michael says what happened, why it matters and what comes next, then waits for your words. An approval covers only what that gate named. Commit, push, merge, migration, deploy: each needs its own explicit request, and each is logged in the plan's approvals table.
+**Four hard stops.** After the plan, after implementation, after tests, after review. At each one Michael says what happened, why it matters and what comes next, then waits for your words. An approval covers only what that gate named. Only the stop after implementation can be approved ahead, when the user picks "build and test" at the plan; a build that is not clean still stops. Commit, push, merge, migration, deploy: each needs its own explicit request, and each is logged in the plan's approvals table.
 
 **Guards that do not depend on the model**
 
