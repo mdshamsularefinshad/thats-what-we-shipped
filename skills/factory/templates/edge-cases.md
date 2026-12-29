@@ -2,6 +2,15 @@
 
 Use per task. Small fix: a few lines. Feature: a matrix in the spec. High-risk: every group considered, exclusions justified.
 
+## Which rows get a test
+Sort each row by the damage it does and how likely it is:
+- Could leak data, charge wrongly, lose data or let someone in (the always-test group): always `test`, even when very unlikely.
+- Likely, little damage: `test`, inside an existing test where possible.
+- Unlikely and little damage: `not tested`. Write it down with the reason, no test.
+- `by hand` is for what a test cannot judge, such as how a screen looks. Say who looks at what.
+
+Attackers and AI agents also use these products. Retries, many requests at once, oversized input and wrong keys do not count as unlikely where the feature is open to them.
+
 ## Input
 - empty, missing, null, whitespace-only
 - malformed (wrong type, bad encoding, invalid JSON, broken image)

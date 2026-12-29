@@ -15,6 +15,14 @@ Only these exact commands may run during Stage 2. Approved at Gate 1.
 - `cd backend && .venv/bin/python -m pytest tests/<focused file> -q`
 - `cd frontend && npx tsc --noEmit -p tsconfig.app.json`
 
+## Test list
+Written by Creed in Stage 3. Approved at Gate 1, with the number.
+- Customer's path, tested first: <how a customer uses this feature, step by step>
+- New: <n>, extended: <n>. One line each: what it proves, which matrix rows and criteria it covers.
+- Related tests: `<command for this part only>`, about <time>
+- Before the commit, once, in the final verification: `<all quick tests>`, `<lint and types>`, `<this feature's browser tests>` | the whole suite `<command>`, about <time>
+- In the pull request, on GitHub: all browser tests, about <time> | none, because the whole suite runs before the commit
+
 ## Approvals
 | Gate | Date | User's words (quoted) | Authorizes |
 |---|---|---|---|

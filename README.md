@@ -218,7 +218,7 @@ factory  finds the cause (Erin on Haiku for a quick lookup), explains it in plai
 you      GATE A  "go"
 factory  Michael fixes it himself, runs only the approved checks
 you      GATE B  "run the tests"
-factory  the relevant suite plus a regression test for the bug (Creed if the setup is non-trivial)
+factory  the related tests plus a regression test for the bug (Creed if the setup is non-trivial)
 you      GATE C  "review"
 factory  Dwight reviews
 you      "fix" or "stop", then "commit it" when you want
@@ -343,7 +343,7 @@ flowchart TD
     S --> G1{{"Gate 1: plan, files, edge cases, authorized checks"}}
     G1 -- "you: go" --> D[Darryl implements, task by task]
     D --> G2{{"Gate 2: what changed, what ran"}}
-    G2 -- "you: continue" --> W[Creed tests the criteria and the edge-case matrix]
+    G2 -- "you: continue" --> W[Creed tests the criteria and the edge cases marked test]
     W --> G3{{"Gate 3: executed results, proposed tests, gaps"}}
     G3 -- "you: fix" --> D
     G3 -- "you: continue" --> A[Dwight reviews the diff and the evidence]
