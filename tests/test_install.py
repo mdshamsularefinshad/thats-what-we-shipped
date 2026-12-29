@@ -56,6 +56,18 @@ class MergeSettings(unittest.TestCase):
         self.assertNotIn("enabledPlugins", fragment)
         self.assertEqual(self.USER["model"], "sonnet")  # inputs are not mutated
 
+    def test_output_style_is_filled_in_but_never_replaced(self):
+        fragment = install.read_json(install.FRAGMENT)
+        self.assertEqual(install.merge_settings({}, fragment)["outputStyle"], "Michael")
+        chosen = install.merge_settings({"outputStyle": "default"}, fragment)
+        self.assertEqual(chosen["outputStyle"], "default")
+
+    def test_output_style_name_matches_the_shipped_file(self):
+        style = install.read_json(install.FRAGMENT)["outputStyle"]
+        head = read(os.path.join(ROOT, "output-styles", "michael.md")).split("---")[1]
+        self.assertIn(f"\nname: {style}\n", head)  # Claude Code matches the case too
+        self.assertIn("\nkeep-coding-instructions: true\n", head)
+
 
 class TempRepo(unittest.TestCase):
     def setUp(self):
@@ -125,7 +137,7 @@ class LocalInstall(TempRepo):
         quiet(install.uninstall, target)
         self.assertEqual(read(self.path("CLAUDE.md")), "# My project\n\nSome rules.\n")
         self.assertEqual(read_json(self.path(".claude/settings.json")), {"permissions": {"allow": ["Bash(ls)"]}})
-        for rel in (".claude/agents", ".claude/skills", ".claude/hooks", ".claude/michael.md",
+        for rel in (".claude/agents", ".claude/skills", ".claude/hooks", ".claude/output-styles", ".claude/michael.md",
                     ".claude/settings.json.pre-factory", ".claude/.factory-manifest.json"):
             self.assertFalse(os.path.exists(self.path(rel)), rel)
 

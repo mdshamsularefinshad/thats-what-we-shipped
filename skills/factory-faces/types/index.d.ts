@@ -4,6 +4,8 @@ export type Run = {
   task: string
   status: 'working' | 'done' | 'failed' | 'stopped'
   findings: string[]
+  // What the agent says to Michael, when the report opens with it.
+  quote?: string
 }
 
 declare module 'claude-code' {

@@ -1,4 +1,5 @@
 {
+  "outputStyle": "Michael",
   "permissions": {
     "deny": [
       "Read(.env*)",

@@ -23,7 +23,7 @@
         file edited since (by /onboard or by hand) is kept and listed.
         Never touches factory.json, settings, CLAUDE.md or docs/planning.
 
-Global target: agents, skills and hooks go to ~/.claude; the working rules go
+Global target: agents, skills, hooks and output styles go to ~/.claude; the working rules go
 to ~/.claude/michael.md, imported by one line appended to ~/.claude/CLAUDE.md
 (your own rules stay as they are); the settings fragment is merged into
 ~/.claude/settings.json.
@@ -61,7 +61,8 @@ from dataclasses import dataclass  # noqa: E402
 
 REPO = os.path.dirname(os.path.abspath(__file__))
 FRAGMENT = os.path.join(REPO, "settings.fragment.json")
-COPY_DIRS = ("agents", "skills", "hooks")
+COPY_DIRS = ("agents", "skills", "hooks", "output-styles")
+USER_CHOICE = ("outputStyle",)  # set only when the user has none; never replaced
 IMPORT_LINES = {"global": "@michael.md", "local": "@.claude/michael.md"}  # relative to the importing CLAUDE.md
 HOME_PREFIX = "$HOME/.claude"
 LOCAL_PREFIX = "$CLAUDE_PROJECT_DIR/.claude"
@@ -229,7 +230,8 @@ def merge_settings(existing: dict, fragment: dict) -> dict:
         gives the same result as running it once
       - fragment dicts merge recursively (hooks.Stop is added next to the
         user's existing hooks.PreToolUse; enabledPlugins gains one key)
-      - a fragment scalar (model: "opus") replaces the user's value
+      - a fragment scalar (model: "opus") replaces the user's value, except the
+        keys in USER_CHOICE, which are only filled in when missing
     Neither input is mutated.
     """
     result = copy.deepcopy(existing)
@@ -243,7 +245,7 @@ def merge_settings(existing: dict, fragment: dict) -> dict:
                 if item not in merged:  # equality, so identical hook dicts count as duplicates
                     merged.append(item)
             result[key] = merged
-        else:
+        elif key not in USER_CHOICE or current is None:
             result[key] = copy.deepcopy(value)
     return result
 

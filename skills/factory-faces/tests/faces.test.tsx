@@ -48,6 +48,30 @@ test('a factory agent gets a card that goes from working to done', async ($, on)
   await after.unmount()
 })
 
+test('an opening quote is shown as speech, above the findings', async ($, on) => {
+  engine(on)
+  on('agent.spawn', () => ({ model: 'sonnet', agentId: 'a11' }))
+  on('agent.report', (_, e) => ({ text: e.text }))
+  await $.agent.spawn(spawn('t11', 'darryl-implementer'))
+  await $.agent.report({
+    agentId: 'a11', subagentType: 'darryl-implementer', status: 'completed',
+    text: '> Mike. No.\n\n## Tasks\n- [1] done\n- [2] done\n> a later quote',
+  } as any)
+
+  const ui = await $.ui.mount(row('t11'))
+  expect((await ui.find({ type: 'Text', text: /Mike/ }))?.text).toBe('“Mike. No.”')
+  expect((await ui.find({ type: 'Text', text: /\[1\]/ }))?.text).toBe('[1] done')
+  expect((await ui.find({ type: 'Text', text: /\[2\]/ }))?.text).toBe('[2] done')
+  await ui.unmount()
+
+  // The same agent continued, now without a quote: the old one goes.
+  await $.agent.report({ agentId: 'a11', subagentType: 'darryl-implementer', status: 'completed', text: '## Tasks\n- [3] blocked' } as any)
+  const after = await $.ui.mount(row('t11'))
+  expect(await after.find({ type: 'Text', text: /“/ })).toBeUndefined()
+  expect((await after.find({ type: 'Text', text: /\[3\]/ }))?.text).toBe('[3] blocked')
+  await after.unmount()
+})
+
 test('a refused start shows as failed', async ($, on) => {
   engine(on)
   on('agent.spawn', () => ({ deny: 'no' }))
