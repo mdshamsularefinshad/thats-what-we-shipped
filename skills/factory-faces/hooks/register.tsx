@@ -157,7 +157,7 @@ export const register: Register = on => {
     return (
       <Box flexDirection="column" gap="xs">
         <Box gap="sm" alignItems="center">
-          {png !== '' && <Image source={{ png }} columns={5} rows={2} alt=" " />}
+          {png !== '' && <Image source={{ png }} columns={5} rows={3} alt=" " />}
           <Text weight="semibold">Michael</Text>
         </Box>
         {await next(e)}

@@ -27,4 +27,5 @@ First public version. Tested with Claude Code 2.1.314 on macOS with Python 3.14.
 - One final run in two parts: all quick tests, lint, types and the feature's own browser tests before the commit; all browser tests once in the pull request, which must be green before the merge. Without such a pull request check, or when the whole suite takes only a few minutes, the whole suite runs once before the commit.
 - Fewer repeats: only a test that failed by chance is repeated, alone and three times, once its cause is fixed; a long test run is started once.
 - `/tdd` runs the related tests after each step instead of the whole suite, which waits for the final run before the commit.
+- Every face has the same size: the eight pictures share one frame and one head size, in the README and in the chat, and Michael's face above his replies is as tall as the agents' faces.
 - Onboarding reviews existing hooks and rules, proposes missing tooling with install commands, and records how the repo keeps its documentation.
